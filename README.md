@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VICE 6 NEON 3D - Rocket Flight & Wall Climb</title>
+    <title>VICE 6 NEON 3D - Mega City Edition</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
         body {
-            background: #090d1f;
+            background: #070b1a;
             color: #f4f7fb;
             font-family: 'Segoe UI', Roboto, Arial, sans-serif;
             overflow: hidden;
@@ -16,7 +16,7 @@
             display: block;
             width: 100vw;
             height: 100vh;
-            background: #0c1229;
+            background: #0b1126;
         }
         #hud {
             position: fixed;
@@ -36,20 +36,20 @@
             align-items: flex-start;
         }
         #radar {
-            width: 140px;
-            height: 140px;
+            width: 152px;
+            height: 152px;
             border-radius: 50%;
-            background: rgba(8, 13, 28, 0.92);
+            background: rgba(8, 13, 28, 0.94);
             border: 2px solid #00f0ff;
-            box-shadow: 0 0 18px rgba(0, 240, 255, 0.35);
+            box-shadow: 0 0 22px rgba(0, 240, 255, 0.35);
         }
         .hud-panel {
-            background: rgba(10, 15, 32, 0.88);
-            border: 1px solid rgba(255, 42, 133, 0.6);
-            border-radius: 10px;
+            background: rgba(10, 15, 34, 0.9);
+            border: 1px solid rgba(255, 42, 133, 0.65);
+            border-radius: 12px;
             padding: 12px 16px;
-            min-width: 255px;
-            backdrop-filter: blur(4px);
+            min-width: 268px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
         }
         .stars {
             font-size: 22px;
@@ -60,12 +60,12 @@
         .hud-row {
             margin-top: 6px;
             font-size: 13px;
-            color: #d6e0f0;
+            color: #dce6f7;
         }
         .hud-row strong { color: #00f0ff; }
-        .speedo { text-align: right; min-width: 225px; }
+        .speedo { text-align: right; min-width: 235px; }
         .speedo-val {
-            font-size: 36px;
+            font-size: 38px;
             font-weight: 900;
             color: #ff2a85;
             line-height: 1;
@@ -118,13 +118,13 @@
         }
         #toast {
             position: fixed;
-            top: 175px;
+            top: 185px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(10, 15, 32, 0.94);
+            background: rgba(10, 15, 34, 0.95);
             border: 1px solid #00f0ff;
             color: #00f0ff;
-            padding: 8px 18px;
+            padding: 8px 20px;
             border-radius: 999px;
             font-size: 13px;
             font-weight: 700;
@@ -138,7 +138,7 @@
             bottom: 14px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(10, 15, 32, 0.92);
+            background: rgba(10, 15, 34, 0.92);
             border: 1px solid rgba(0, 240, 255, 0.45);
             padding: 9px 18px;
             border-radius: 999px;
@@ -152,7 +152,7 @@
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(8, 12, 26, 0.9);
+            background: rgba(8, 12, 26, 0.92);
             z-index: 30;
             flex-direction: column;
             align-items: center;
@@ -161,7 +161,7 @@
             padding: 24px;
         }
         #overlay h1 {
-            font-size: 56px;
+            font-size: 58px;
             color: #ff2a85;
             letter-spacing: 5px;
             margin-bottom: 12px;
@@ -170,7 +170,7 @@
             color: #d6e0f0;
             font-size: 16px;
             margin-bottom: 24px;
-            max-width: 500px;
+            max-width: 520px;
             line-height: 1.55;
         }
         #restart-btn {
@@ -191,10 +191,10 @@
 
 <div id="hud">
     <div class="hud-left">
-        <canvas id="radar" width="140" height="140"></canvas>
+        <canvas id="radar" width="152" height="152"></canvas>
         <div class="hud-panel">
             <div class="stars" id="hud-stars"><span class="dim">★★★★★</span></div>
-            <div class="hud-row">WAGEN: <strong id="hud-car-name">TESLA-STYLE ROADSTER X</strong></div>
+            <div class="hud-row">WAGEN: <strong id="hud-car-name">ROADSTER APEX</strong></div>
             <div class="hud-row">HÖHE: <strong id="hud-alt">0.0 m</strong> &nbsp;|&nbsp; DACH: <strong id="hud-roof">NEIN</strong></div>
             <div class="hud-row">PUNKTE: <strong id="hud-score">0</strong> &nbsp;|&nbsp; GLAS: <strong id="hud-glass">0</strong></div>
             <div class="hud-row">NPCs: <strong id="hud-peds">0</strong> &nbsp;|&nbsp; SOUND: <strong id="hud-sound">AN</strong></div>
@@ -216,7 +216,7 @@
 
 <div id="controls-hint">
     <span>WASD</span> Fahren &nbsp;|&nbsp;
-    <span>F</span> Raketenflug (begrenzt + weißer Rauch) &nbsp;|&nbsp;
+    <span>F</span> Raketenflug (weißer Rauch) &nbsp;|&nbsp;
     <span>E</span> Wand hochfahren &nbsp;|&nbsp;
     <span>SHIFT</span> Nitro &nbsp;|&nbsp;
     <span>LEERTASTE</span> Drift &nbsp;|&nbsp;
@@ -312,7 +312,6 @@
             this.turboGain.connect(this.ctx.destination);
             turboSrc.start();
 
-            // Raketenrauschen beim Fliegen
             const rocketSrc = this.ctx.createBufferSource();
             rocketSrc.buffer = noiseBuffer;
             rocketSrc.loop = true;
@@ -384,16 +383,26 @@
 
     const sound = new SoundEngine();
 
-    const WORLD_HALF = 440;
-    const roadCoords = [-400, -320, -240, -160, -80, 0, 80, 160, 240, 320, 400];
-    const blockCoords = [-360, -280, -200, -120, -40, 40, 120, 200, 280, 360];
+    // Große Map (-720 bis +720, 19 Straßenachsen, 18x18 Blöcke)
+    const WORLD_HALF = 720;
+    const roadCoords = [];
+    const blockCoords = [];
+    for (let c = -720; c <= 720; c += 80) roadCoords.push(c);
+    for (let c = -680; c <= 680; c += 80) blockCoords.push(c);
+
     const neonPalette = ['#ff2a85', '#00f0ff', '#a855f7', '#ff7b00', '#00ffaa'];
+    const archThemes = [
+        { wallMain: '#293654', wallSide: '#1b243b', roof: '#38486e', trim: '#64748b' },
+        { wallMain: '#382a54', wallSide: '#241a38', roof: '#4c3973', trim: '#8b5cf6' },
+        { wallMain: '#233b4d', wallSide: '#162733', roof: '#2f5069', trim: '#38bdf8' },
+        { wallMain: '#47313b', wallSide: '#2e1f26', roof: '#5e414e', trim: '#fb7185' }
+    ];
 
     const SPORTS_CARS = [
-        { name: 'TESLA-STYLE ROADSTER X', color: '#e11d48', accent: '#38bdf8', roofGlass: 'rgba(56, 189, 248, 0.55)', accel: 58, turnRate: 2.8, driftTurnRate: 3.7, isRoadster: true },
-        { name: 'CYBER PHANTOM', color: '#00e5ff', accent: '#ff2a85', roofGlass: 'rgba(15, 23, 42, 0.85)', accel: 60, turnRate: 2.6, driftTurnRate: 3.5, isRoadster: false },
-        { name: 'SOLAR APEX', color: '#f59e0b', accent: '#ffffff', roofGlass: 'rgba(15, 23, 42, 0.85)', accel: 64, turnRate: 2.85, driftTurnRate: 3.75, isRoadster: false },
-        { name: 'NIGHT SHADOW', color: '#8b5cf6', accent: '#00ffaa', roofGlass: 'rgba(15, 23, 42, 0.85)', accel: 57, turnRate: 3.05, driftTurnRate: 3.9, isRoadster: false }
+        { name: 'ROADSTER APEX', color: '#e11d48', accent: '#38bdf8', roofGlass: '#1d4ed8', accel: 60, turnRate: 2.85, driftTurnRate: 3.75, isRoadster: true },
+        { name: 'CYBER PHANTOM', color: '#00d8ff', accent: '#ff2a85', roofGlass: '#0f172a', accel: 62, turnRate: 2.65, driftTurnRate: 3.55, isRoadster: false },
+        { name: 'SOLAR GT', color: '#f59e0b', accent: '#ffffff', roofGlass: '#1e293b', accel: 66, turnRate: 2.9, driftTurnRate: 3.8, isRoadster: false },
+        { name: 'NIGHT SHADOW', color: '#8b5cf6', accent: '#00ffaa', roofGlass: '#1e1b4b', accel: 59, turnRate: 3.1, driftTurnRate: 3.95, isRoadster: false }
     ];
 
     const buildings = [];
@@ -406,18 +415,23 @@
             const bx = blockCoords[ix];
             const bz = blockCoords[iz];
             const seed = Math.abs(Math.sin(bx * 12.9898 + bz * 78.233));
-            const h = 14 + seed * 14;
-            const w = 42;
-            const d = 42;
+            const h = 15 + seed * 15;
+            const w = 44;
+            const d = 44;
             const neon = neonPalette[(ix + iz) % neonPalette.length];
-            const isGlass = (ix + iz) % 2 === 0;
+            const theme = archThemes[(ix * 3 + iz) % archThemes.length];
+            const isGlass = (ix + iz) % 3 === 0;
+            const hasRooftopUnit = seed > 0.45;
 
-            const boxEntry = { x: bx, z: bz, w, d, h, neon, isGlass, minX: bx - w / 2, maxX: bx + w / 2, minZ: bz - d / 2, maxZ: bz + d / 2 };
+            const boxEntry = {
+                x: bx, z: bz, w, d, h, neon, theme, isGlass, hasRooftopUnit,
+                minX: bx - w / 2, maxX: bx + w / 2, minZ: bz - d / 2, maxZ: bz + d / 2
+            };
             buildings.push(boxEntry);
 
             if (isGlass) {
                 glassZones.push({ x: bx, z: bz, w, d });
-                const pSize = 2.6;
+                const pSize = 2.8;
                 [
                     [-w / 2 + pSize / 2, -d / 2 + pSize / 2],
                     [w / 2 - pSize / 2, -d / 2 + pSize / 2],
@@ -434,10 +448,10 @@
                 });
 
                 glassPanels.push(
-                    { x: bx, z: bz - d / 2, w: w - pSize * 2, d: 0.6, minX: bx - w / 2 + pSize, maxX: bx + w / 2 - pSize, minZ: bz - d / 2 - 1.8, maxZ: bz - d / 2 + 1.8, broken: false },
-                    { x: bx, z: bz + d / 2, w: w - pSize * 2, d: 0.6, minX: bx - w / 2 + pSize, maxX: bx + w / 2 - pSize, minZ: bz + d / 2 - 1.8, maxZ: bz + d / 2 + 1.8, broken: false },
-                    { x: bx - w / 2, z: bz, w: 0.6, d: d - pSize * 2, minX: bx - w / 2 - 1.8, maxX: bx - w / 2 + 1.8, minZ: bz - d / 2 + pSize, maxZ: bz + d / 2 - pSize, broken: false },
-                    { x: bx + w / 2, z: bz, w: 0.6, d: d - pSize * 2, minX: bx + w / 2 - 1.8, maxX: bx + w / 2 + 1.8, minZ: bz - d / 2 + pSize, maxZ: bz + d / 2 - pSize, broken: false }
+                    { x: bx, z: bz - d / 2, w: w - pSize * 2, d: 0.7, minX: bx - w / 2 + pSize, maxX: bx + w / 2 - pSize, minZ: bz - d / 2 - 2.0, maxZ: bz - d / 2 + 2.0, broken: false },
+                    { x: bx, z: bz + d / 2, w: w - pSize * 2, d: 0.7, minX: bx - w / 2 + pSize, maxX: bx + w / 2 - pSize, minZ: bz + d / 2 - 2.0, maxZ: bz + d / 2 + 2.0, broken: false },
+                    { x: bx - w / 2, z: bz, w: 0.7, d: d - pSize * 2, minX: bx - w / 2 - 2.0, maxX: bx - w / 2 + 2.0, minZ: bz - d / 2 + pSize, maxZ: bz + d / 2 - pSize, broken: false },
+                    { x: bx + w / 2, z: bz, w: 0.7, d: d - pSize * 2, minX: bx + w / 2 - 2.0, maxX: bx + w / 2 + 2.0, minZ: bz - d / 2 + pSize, maxZ: bz + d / 2 - pSize, broken: false }
                 );
             } else {
                 colliders.push({
@@ -456,7 +470,7 @@
         for (let i = 0; i < buildings.length; i++) {
             const b = buildings[i];
             if (x >= b.minX - 0.6 && x <= b.maxX + 0.6 && z >= b.minZ - 0.6 && z <= b.maxZ + 0.6) {
-                if (currentY >= b.h - 2.2) {
+                if (currentY >= b.h - 2.4) {
                     if (b.h > floorY) floorY = b.h;
                 }
             }
@@ -473,7 +487,7 @@
         vy: 0,
         vz: 0,
         yaw: 0,
-        radius: 1.7,
+        radius: 1.75,
         turboEnergy: 100,
         flightEnergy: 100,
         isClimbing: false
@@ -491,15 +505,15 @@
 
     function spawnTraffic() {
         trafficCars.length = 0;
-        for (let i = 0; i < 36; i++) {
-            const isCop = i < 6;
+        for (let i = 0; i < 64; i++) {
+            const isCop = i < 10;
             const axis = i % 2 === 0 ? 'x' : 'z';
             const roadLine = roadCoords[i % roadCoords.length];
-            const laneOffset = i % 4 < 2 ? -2.6 : 2.6;
-            const along = -360 + ((i * 53) % 720);
+            const laneOffset = i % 4 < 2 ? -2.8 : 2.8;
+            const along = -660 + ((i * 97) % 1320);
             let x = axis === 'x' ? along : roadLine + laneOffset;
             let z = axis === 'z' ? along : roadLine + laneOffset;
-            if (Math.hypot(x - player.x, z - player.z) < 28) x += 80;
+            if (Math.hypot(x - player.x, z - player.z) < 32) x += 120;
 
             trafficCars.push({
                 x,
@@ -507,23 +521,23 @@
                 vx: 0,
                 vz: 0,
                 yaw: axis === 'x' ? (laneOffset >= 0 ? Math.PI / 2 : -Math.PI / 2) : (laneOffset >= 0 ? 0 : Math.PI),
-                speed: isCop ? 24 : 14 + (i % 5) * 2.4,
+                speed: isCop ? 25 : 14 + (i % 5) * 2.5,
                 isCop,
-                color: isCop ? '#1e3a8a' : sportsColors[i % sportsColors.length],
+                color: isCop ? '#1d4ed8' : sportsColors[i % sportsColors.length],
                 axis,
                 dir: laneOffset >= 0 ? 1 : -1,
-                radius: 1.7
+                radius: 1.75
             });
         }
     }
 
     function spawnPedestrians() {
         pedestrians.length = 0;
-        for (let i = 0; i < 64; i++) {
+        for (let i = 0; i < 110; i++) {
             const bx = blockCoords[i % blockCoords.length];
             const bz = blockCoords[Math.floor(i / blockCoords.length) % blockCoords.length];
-            const x = bx + (i % 2 === 0 ? 1 : -1) * 24;
-            const z = bz + (((i >> 1) % 2 === 0 ? 1 : -1) * 24);
+            const x = bx + (i % 2 === 0 ? 1 : -1) * 25;
+            const z = bz + (((i >> 1) % 2 === 0 ? 1 : -1) * 25);
             pedestrians.push({
                 x,
                 y: 0,
@@ -532,7 +546,7 @@
                 vy: 0,
                 vz: 0,
                 yaw: Math.random() * Math.PI * 2,
-                walkSpeed: 3.1 + (i % 3) * 0.5,
+                walkSpeed: 3.2 + (i % 3) * 0.5,
                 skin: skinTones[i % skinTones.length],
                 shirt: outfitColors[i % outfitColors.length],
                 pants: pantsColors[i % pantsColors.length],
@@ -591,7 +605,7 @@
             const distSq = dx * dx + dz * dz;
 
             if (distSq < player.radius * player.radius) {
-                if (player.y >= b.h - 3.6) {
+                if (player.y >= b.h - 3.8) {
                     player.y = Math.max(player.y, b.h);
                     player.vy = Math.max(0, player.vy);
                     continue;
@@ -599,14 +613,14 @@
 
                 if ((wantsClimb || isFlying) && player.y < b.h + 1.0) {
                     player.isClimbing = true;
-                    const climbSpeed = wantsClimb ? 13.5 : 9.5;
+                    const climbSpeed = wantsClimb ? 14.0 : 10.0;
                     player.y = Math.min(b.h + 0.3, player.y + climbSpeed * dt);
                     player.vy = Math.max(player.vy, 2.5);
                     const toCenterX = b.x - player.x;
                     const toCenterZ = b.z - player.z;
                     const len = Math.hypot(toCenterX, toCenterZ) || 1;
-                    player.x += (toCenterX / len) * 4.5 * dt;
-                    player.z += (toCenterZ / len) * 4.5 * dt;
+                    player.x += (toCenterX / len) * 4.8 * dt;
+                    player.z += (toCenterZ / len) * 4.8 * dt;
                 } else {
                     const dist = Math.sqrt(distSq) || 0.001;
                     const overlap = player.radius - dist;
@@ -670,35 +684,24 @@
         });
     }
 
-    // Dichter weißer Raketenantrieb-Rauchstrahl nach unten und hinten
     function spawnRocketExhaust(px, py, pz, yaw, forwardX, forwardZ, rightX) {
         const rearOff = -2.2;
         for (let side = -1; side <= 1; side += 2) {
             const ex = px + rightX * side * 0.72 + forwardX * rearOff;
             const ez = pz - Math.sin(yaw) * side * 0.72 + forwardZ * rearOff;
             spawnSmoke(
-                ex,
-                py + 0.15,
-                ez,
-                '#ffffff',
+                ex, py + 0.15, ez, '#ffffff',
                 -forwardX * (6 + Math.random() * 4),
                 -4.5 - Math.random() * 3.5,
                 -forwardZ * (6 + Math.random() * 4),
-                0.85 + Math.random() * 0.45,
-                2.8,
-                0.95
+                0.85 + Math.random() * 0.45, 2.8, 0.95
             );
             spawnSmoke(
-                ex,
-                py + 0.1,
-                ez,
-                '#f1f5f9',
+                ex, py + 0.1, ez, '#f1f5f9',
                 -forwardX * (4 + Math.random() * 3),
                 -3.0 - Math.random() * 2.5,
                 -forwardZ * (4 + Math.random() * 3),
-                1.05 + Math.random() * 0.5,
-                3.2,
-                1.1
+                1.05 + Math.random() * 0.5, 3.2, 1.1
             );
         }
     }
@@ -706,15 +709,12 @@
     function spawnGlassShards(x, z, vx, vz) {
         for (let i = 0; i < 20; i++) {
             glassShards.push({
-                x,
-                y: 1.5 + Math.random() * 2.5,
-                z,
+                x, y: 1.5 + Math.random() * 2.5, z,
                 vx: vx * 0.45 + (Math.random() - 0.5) * 14,
                 vy: 4 + Math.random() * 6,
                 vz: vz * 0.45 + (Math.random() - 0.5) * 14,
                 color: i % 2 === 0 ? '#67f5ff' : '#ffffff',
-                age: 0,
-                maxAge: 1.0
+                age: 0, maxAge: 1.0
             });
         }
     }
@@ -798,7 +798,8 @@
 
     resetGame();
 
-    const cam = { x: 0, y: 14, z: -22, yaw: 0 };
+    // Kamera sitzt hinter und über dem Wagen und blickt nach vorn auf Straße + Auto
+    const cam = { x: 0, y: 12, z: -18, yaw: 0 };
 
     function project3D(wx, wy, wz) {
         const dx = wx - cam.x;
@@ -810,14 +811,15 @@
         const rx = dx * cosY - dz * sinY;
         const rz = dx * sinY + dz * cosY;
 
-        const pitch = 0.36;
+        // Nach unten geneigter Blickwinkel (-pitch schaut nach unten auf Straße & Auto!)
+        const pitch = -0.34;
         const cosP = Math.cos(pitch);
         const sinP = Math.sin(pitch);
         const py = dy * cosP - rz * sinP;
         const pz = dy * sinP + rz * cosP;
 
         if (pz <= 1.2) return null;
-        const fov = Math.min(canvas.width, canvas.height) * 0.88;
+        const fov = Math.min(canvas.width, canvas.height) * 0.9;
         return {
             sx: canvas.width / 2 + (rx / pz) * fov,
             sy: canvas.height / 2 - (py / pz) * fov,
@@ -863,7 +865,7 @@
             ctx.fill();
             if (strokeColor) {
                 ctx.strokeStyle = strokeColor;
-                ctx.lineWidth = 1.1;
+                ctx.lineWidth = 1.15;
                 ctx.stroke();
             }
         }
@@ -871,7 +873,7 @@
 
     function drawRealisticHuman3D(ped) {
         const groundY = getFloorHeightAt(ped.x, ped.z, ped.y);
-        draw3DBox(ped.x, groundY + 0.02, ped.z, 0.9, 0.02, 0.7, ped.yaw, 'rgba(0,0,0,0.42)', 'rgba(0,0,0,0.42)', 'rgba(0,0,0,0.42)', null);
+        draw3DBox(ped.x, groundY + 0.02, ped.z, 0.9, 0.02, 0.7, ped.yaw, '#0c1120', '#0c1120', '#0c1120', null);
 
         const swing = ped.aiState === 'HIT' ? 0.6 : Math.sin(ped.stepPhase) * 0.28;
         const cos = Math.cos(ped.yaw), sin = Math.sin(ped.yaw);
@@ -890,7 +892,7 @@
         draw3DBox(legR.x, legR.y, legR.z, 0.24, 0.68, 0.26, ped.yaw, ped.pants, ped.pants, '#0f172a', null);
 
         const torso = offsetWorld(0, 0.68, 0);
-        draw3DBox(torso.x, torso.y, torso.z, 0.58, 0.66, 0.34, ped.yaw, ped.shirt, ped.shirt, '#1e293b', 'rgba(255,255,255,0.14)');
+        draw3DBox(torso.x, torso.y, torso.z, 0.58, 0.66, 0.34, ped.yaw, ped.shirt, ped.shirt, '#1e293b', '#94a3b8');
 
         const armL = offsetWorld(-0.38, 0.72, -swing * 0.6);
         const armR = offsetWorld(0.38, 0.72, swing * 0.6);
@@ -908,38 +910,38 @@
         const bodyCol = typeof specOrColor === 'string' ? specOrColor : specOrColor.color;
         const groundY = getFloorHeightAt(carX, carZ, carY);
 
-        draw3DBox(carX, groundY + 0.02, carZ, 2.5, 0.04, 5.1, carYaw, 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.45)', null);
-        draw3DBox(carX, carY + 0.32, carZ, 2.32, 0.5, 4.95, carYaw, bodyCol, bodyCol, '#0f172a', accentCol);
+        draw3DBox(carX, groundY + 0.02, carZ, 2.6, 0.04, 5.2, carYaw, '#090d1a', '#090d1a', '#090d1a', null);
+        draw3DBox(carX, carY + 0.34, carZ, 2.36, 0.54, 5.0, carYaw, bodyCol, bodyCol, '#0f172a', accentCol);
 
         const cabX = carX - Math.sin(carYaw) * 0.15;
         const cabZ = carZ - Math.cos(carYaw) * 0.15;
-        draw3DBox(cabX, carY + 0.82, cabZ, 1.76, isRoadster ? 0.38 : 0.48, 2.25, carYaw, roofGlass, '#0f172a', '#1e293b', '#7dd3fc');
+        draw3DBox(cabX, carY + 0.86, cabZ, 1.8, isRoadster ? 0.4 : 0.5, 2.3, carYaw, roofGlass, '#0f172a', '#1e293b', '#7dd3fc');
 
-        const frontX = carX + Math.sin(carYaw) * 2.45;
-        const frontZ = carZ + Math.cos(carYaw) * 2.45;
-        draw3DBox(frontX, carY + 0.56, frontZ, 2.0, 0.1, 0.12, carYaw, '#ffffff', '#e0f2fe', '#e0f2fe', null);
+        const frontX = carX + Math.sin(carYaw) * 2.48;
+        const frontZ = carZ + Math.cos(carYaw) * 2.48;
+        draw3DBox(frontX, carY + 0.58, frontZ, 2.05, 0.12, 0.14, carYaw, '#ffffff', '#e0f2fe', '#e0f2fe', null);
 
-        const rearX = carX - Math.sin(carYaw) * 2.46;
-        const rearZ = carZ - Math.cos(carYaw) * 2.46;
-        draw3DBox(rearX, carY + 0.58, rearZ, 2.1, 0.12, 0.12, carYaw, '#ff1744', '#ff1744', '#ff1744', null);
+        const rearX = carX - Math.sin(carYaw) * 2.48;
+        const rearZ = carZ - Math.cos(carYaw) * 2.48;
+        draw3DBox(rearX, carY + 0.6, rearZ, 2.15, 0.14, 0.14, carYaw, '#ff1744', '#ff1744', '#ff1744', null);
 
         const wingX = carX - Math.sin(carYaw) * 2.15;
         const wingZ = carZ - Math.cos(carYaw) * 2.15;
-        draw3DBox(wingX, carY + 0.98, wingZ, 2.42, 0.1, 0.48, carYaw, accentCol, bodyCol, bodyCol, null);
+        draw3DBox(wingX, carY + 1.02, wingZ, 2.45, 0.11, 0.5, carYaw, accentCol, bodyCol, bodyCol, null);
 
         if (isPolice) {
             const flash = Math.floor(simTime * 12) % 2 === 0;
-            draw3DBox(cabX, carY + 1.32, cabZ, 1.35, 0.22, 0.38, carYaw, flash ? '#0088ff' : '#ff1e42', flash ? '#0088ff' : '#ff1e42', '#ffffff', null);
+            draw3DBox(cabX, carY + 1.38, cabZ, 1.35, 0.22, 0.38, carYaw, flash ? '#0088ff' : '#ff1e42', flash ? '#0088ff' : '#ff1e42', '#ffffff', null);
         }
 
         if (isTurbo) {
-            const flameX = carX - Math.sin(carYaw) * 3.1;
-            const flameZ = carZ - Math.cos(carYaw) * 3.1;
-            draw3DBox(flameX, carY + 0.45, flameZ, 1.25, 0.25, 1.4, carYaw, '#00f0ff', '#38bdf8', '#38bdf8', '#ffffff');
+            const flameX = carX - Math.sin(carYaw) * 3.15;
+            const flameZ = carZ - Math.cos(carYaw) * 3.15;
+            draw3DBox(flameX, carY + 0.48, flameZ, 1.3, 0.28, 1.5, carYaw, '#00f0ff', '#38bdf8', '#38bdf8', '#ffffff');
         }
 
         if (isFlying) {
-            draw3DBox(carX, carY + 0.05, carZ, 1.8, 0.25, 3.2, carYaw, '#ffffff', '#e2e8f0', '#38bdf8', '#ffffff');
+            draw3DBox(carX, carY + 0.06, carZ, 1.85, 0.25, 3.2, carYaw, '#ffffff', '#e2e8f0', '#38bdf8', '#ffffff');
         }
     }
 
@@ -971,7 +973,6 @@
             player.turboEnergy = Math.min(100, player.turboEnergy + 16 * dt);
         }
 
-        // Begrenzter Raketenflug (wie Nitro begrenzt, verbraucht Energie & lädt wieder auf)
         let isFlying = false;
         if (wantsFlight) {
             isFlying = true;
@@ -1007,7 +1008,7 @@
 
         player.x += player.vx * dt;
         player.z += player.vz * dt;
-        player.y = Math.max(0, Math.min(34, player.y + player.vy * dt));
+        player.y = Math.max(0, Math.min(36, player.y + player.vy * dt));
 
         handlePlayerBuildingsAndWalls(dt, wantsClimb, isFlying);
 
@@ -1019,7 +1020,6 @@
 
         checkGlassBreak(player);
 
-        // Weißer Raketenrauch beim Fliegen
         if (isFlying) {
             rocketSmokeTimer -= dt;
             if (rocketSmokeTimer <= 0) {
@@ -1087,15 +1087,15 @@
                     npc.vz = 0;
                     npc.x += moveStep;
                     npc.yaw = npc.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-                    if (npc.x > 410) npc.x = -410;
-                    if (npc.x < -410) npc.x = 410;
+                    if (npc.x > WORLD_HALF - 20) npc.x = -WORLD_HALF + 20;
+                    if (npc.x < -WORLD_HALF + 20) npc.x = WORLD_HALF - 20;
                 } else {
                     npc.vx = 0;
                     npc.vz = npc.speed * npc.dir;
                     npc.z += moveStep;
                     npc.yaw = npc.dir > 0 ? 0 : Math.PI;
-                    if (npc.z > 410) npc.z = -410;
-                    if (npc.z < -410) npc.z = 410;
+                    if (npc.z > WORLD_HALF - 20) npc.z = -WORLD_HALF + 20;
+                    if (npc.z < -WORLD_HALF + 20) npc.z = WORLD_HALF - 20;
                 }
             }
 
@@ -1134,9 +1134,9 @@
                 if (ped.stateTimer <= 0) {
                     const bx = blockCoords[(i + Math.floor(simTime * 3)) % blockCoords.length];
                     const bz = blockCoords[(i * 3 + 1) % blockCoords.length];
-                    ped.x = bx + 24;
+                    ped.x = bx + 25;
                     ped.y = 0;
-                    ped.z = bz - 24;
+                    ped.z = bz - 25;
                     ped.vx = 0;
                     ped.vy = 0;
                     ped.vz = 0;
@@ -1209,7 +1209,7 @@
         }
 
         if (wantedStars > 0) {
-            if (closestCopDist > 125 || player.y > 8) {
+            if (closestCopDist > 130 || player.y > 8) {
                 escapeTimer += dt;
                 if (escapeTimer >= 4.5) {
                     wantedStars = Math.max(0, wantedStars - 1);
@@ -1254,17 +1254,18 @@
             if (sh.age >= sh.maxAge) glassShards.splice(i, 1);
         }
 
-        const camDist = (wantsTurbo || isFlying) ? 23 : 20;
+        // Chase-Kamera hinter dem Spielerwagen
+        const camDist = (wantsTurbo || isFlying) ? 19 : 16.5;
         const targetCamX = player.x - Math.sin(player.yaw) * camDist;
         const targetCamZ = player.z - Math.cos(player.yaw) * camDist;
-        const targetCamY = player.y + ((wantsTurbo || isFlying) ? 14.5 : 13.0);
+        const targetCamY = player.y + ((wantsTurbo || isFlying) ? 10.5 : 8.8);
 
-        cam.x += (targetCamX - cam.x) * Math.min(1, 8 * dt);
-        cam.z += (targetCamZ - cam.z) * Math.min(1, 8 * dt);
-        cam.y += (targetCamY - cam.y) * Math.min(1, 7 * dt);
+        cam.x += (targetCamX - cam.x) * Math.min(1, 9 * dt);
+        cam.z += (targetCamZ - cam.z) * Math.min(1, 9 * dt);
+        cam.y += (targetCamY - cam.y) * Math.min(1, 8 * dt);
 
         const yawDiff = normalizeAngle(player.yaw - cam.yaw);
-        cam.yaw = normalizeAngle(cam.yaw + yawDiff * Math.min(1, 7 * dt));
+        cam.yaw = normalizeAngle(cam.yaw + yawDiff * Math.min(1, 8.5 * dt));
 
         document.getElementById('hud-speed').textContent = Math.round(speedKmh);
         document.getElementById('hud-alt').textContent = player.y.toFixed(1) + ' m';
@@ -1304,30 +1305,30 @@
         const w = canvas.width;
         const h = canvas.height;
 
-        const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.48);
-        skyGrad.addColorStop(0, '#070b1a');
-        skyGrad.addColorStop(0.65, '#17193b');
-        skyGrad.addColorStop(1, '#2b1b47');
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.5);
+        skyGrad.addColorStop(0, '#060a18');
+        skyGrad.addColorStop(0.6, '#14193b');
+        skyGrad.addColorStop(1, '#281c47');
         ctx.fillStyle = skyGrad;
         ctx.fillRect(0, 0, w, h);
 
         ctx.fillStyle = '#151c30';
-        ctx.fillRect(0, h * 0.34, w, h * 0.66);
+        ctx.fillRect(0, h * 0.36, w, h * 0.64);
 
         for (let i = 0; i < roadCoords.length; i++) {
             const pos = roadCoords[i];
-            if (Math.abs(pos - cam.z) < 220) {
-                for (let x = -400; x <= 400; x += 40) {
-                    if (Math.abs(x - cam.x) < 220) {
-                        draw3DBox(x, 0.01, pos, 38, 0.02, 24, 0, '#222b45', '#222b45', '#222b45', null);
+            if (Math.abs(pos - cam.z) < 260) {
+                for (let x = -720; x <= 720; x += 40) {
+                    if (Math.abs(x - cam.x) < 260) {
+                        draw3DBox(x, 0.01, pos, 38, 0.02, 24, 0, '#232d4a', '#232d4a', '#232d4a', null);
                         draw3DBox(x, 0.03, pos, 14, 0.02, 0.7, 0, '#ffd166', '#ffd166', '#ffd166', null);
                     }
                 }
             }
-            if (Math.abs(pos - cam.x) < 220) {
-                for (let z = -400; z <= 400; z += 40) {
-                    if (Math.abs(z - cam.z) < 220) {
-                        draw3DBox(pos, 0.01, z, 24, 0.02, 38, 0, '#222b45', '#222b45', '#222b45', null);
+            if (Math.abs(pos - cam.x) < 260) {
+                for (let z = -720; z <= 720; z += 40) {
+                    if (Math.abs(z - cam.z) < 260) {
+                        draw3DBox(pos, 0.01, z, 24, 0.02, 38, 0, '#232d4a', '#232d4a', '#232d4a', null);
                         draw3DBox(pos, 0.03, z, 0.7, 0.02, 14, 0, '#ffd166', '#ffd166', '#ffd166', null);
                     }
                 }
@@ -1339,26 +1340,26 @@
         for (let i = 0; i < buildings.length; i++) {
             const b = buildings[i];
             const dist = Math.hypot(b.x - cam.x, b.z - cam.z);
-            if (dist < 250) renderList.push({ type: 'building', dist, data: b });
+            if (dist < 280) renderList.push({ type: 'building', dist, data: b });
         }
 
         for (let i = 0; i < glassPanels.length; i++) {
             const g = glassPanels[i];
             if (g.broken) continue;
             const dist = Math.hypot(g.x - cam.x, g.z - cam.z);
-            if (dist < 210) renderList.push({ type: 'glass', dist, data: g });
+            if (dist < 230) renderList.push({ type: 'glass', dist, data: g });
         }
 
         for (let i = 0; i < trafficCars.length; i++) {
             const c = trafficCars[i];
             const dist = Math.hypot(c.x - cam.x, c.z - cam.z);
-            if (dist < 220) renderList.push({ type: 'npcCar', dist, data: c });
+            if (dist < 240) renderList.push({ type: 'npcCar', dist, data: c });
         }
 
         for (let i = 0; i < pedestrians.length; i++) {
             const p = pedestrians[i];
             const dist = Math.hypot(p.x - cam.x, p.z - cam.z);
-            if (dist < 190) renderList.push({ type: 'ped', dist, data: p });
+            if (dist < 210) renderList.push({ type: 'ped', dist, data: p });
         }
 
         renderList.push({
@@ -1373,28 +1374,35 @@
             const item = renderList[i];
             if (item.type === 'building') {
                 const b = item.data;
+                const t = b.theme;
                 if (b.isGlass) {
-                    draw3DBox(b.x, 0.04, b.z, b.w + 4, 0.02, b.d + 4, 0, 'rgba(0,255,170,0.25)', 'rgba(0,255,170,0.25)', 'rgba(0,255,170,0.25)', '#00ffaa');
-                    const ps = 2.6;
+                    draw3DBox(b.x, 0.04, b.z, b.w + 4, 0.02, b.d + 4, 0, '#0f766e', '#0f766e', '#0f766e', '#00ffaa');
+                    const ps = 2.8;
                     [
                         [-b.w / 2 + ps / 2, -b.d / 2 + ps / 2],
                         [b.w / 2 - ps / 2, -b.d / 2 + ps / 2],
                         [-b.w / 2 + ps / 2, b.d / 2 - ps / 2],
                         [b.w / 2 - ps / 2, b.d / 2 - ps / 2]
                     ].forEach(([ox, oz]) => {
-                        draw3DBox(b.x + ox, 0, b.z + oz, ps, 6.5, ps, 0, '#475569', '#334155', '#1e293b', '#64748b');
+                        draw3DBox(b.x + ox, 0, b.z + oz, ps, 6.5, ps, 0, '#64748b', '#475569', '#334155', '#94a3b8');
                     });
-                    draw3DBox(b.x, 6.5, b.z, b.w, b.h - 6.5, b.d, 0, '#27354f', '#1e293b', '#162033', b.neon);
+                    draw3DBox(b.x, 6.5, b.z, b.w, b.h - 6.5, b.d, 0, t.roof, t.wallMain, t.wallSide, b.neon);
+                    draw3DBox(b.x, b.h - 0.6, b.z, b.w + 1.0, 0.5, b.d + 1.0, 0, b.neon, b.neon, b.neon, null);
                 } else {
-                    draw3DBox(b.x, 0, b.z, b.w, b.h, b.d, 0, '#26344d', '#1e293b', '#151e30', b.neon);
-                    draw3DBox(b.x, b.h * 0.55, b.z, b.w + 0.5, 0.45, b.d + 0.5, 0, b.neon, b.neon, b.neon, null);
+                    // Massiver Baukörper mit Fensterband, Dachkante & Dachaufbau
+                    draw3DBox(b.x, 0, b.z, b.w, b.h, b.d, 0, t.roof, t.wallMain, t.wallSide, t.trim);
+                    draw3DBox(b.x, b.h * 0.45, b.z, b.w + 0.6, 0.55, b.d + 0.6, 0, b.neon, b.neon, b.neon, null);
+                    draw3DBox(b.x, b.h - 0.5, b.z, b.w + 1.2, 0.6, b.d + 1.2, 0, t.roof, t.trim, t.trim, b.neon);
+                    if (b.hasRooftopUnit) {
+                        draw3DBox(b.x - 6, b.h, b.z - 5, 8.5, 2.6, 7.5, 0, '#475569', '#334155', '#1e293b', '#94a3b8');
+                    }
                 }
             } else if (item.type === 'glass') {
                 const g = item.data;
-                draw3DBox(g.x, 0.1, g.z, g.w, 6.2, g.d, 0, 'rgba(103,245,255,0.52)', 'rgba(103,245,255,0.42)', 'rgba(56,189,248,0.45)', '#a5f3fc');
+                draw3DBox(g.x, 0.1, g.z, g.w, 6.2, g.d, 0, '#38bdf8', '#0284c7', '#0369a1', '#bae6fd');
             } else if (item.type === 'npcCar') {
                 const c = item.data;
-                drawRoadsterOrCar3D(c.x, 0, c.z, c.yaw, c.color, c.isCop ? '#0088ff' : '#e2e8f0', 'rgba(15, 23, 42, 0.85)', c.isCop, false, false, false);
+                drawRoadsterOrCar3D(c.x, 0, c.z, c.yaw, c.color, c.isCop ? '#38bdf8' : '#e2e8f0', '#0f172a', c.isCop, false, false, false);
             } else if (item.type === 'ped') {
                 drawRealisticHuman3D(item.data);
             } else if (item.type === 'player') {
@@ -1405,12 +1413,11 @@
             }
         }
 
-        // Weißer Raketenrauch & Qualm
         for (let i = 0; i < smokeParticles.length; i++) {
             const sp = smokeParticles[i];
             const p = project3D(sp.x, sp.y, sp.z);
             if (!p) continue;
-            const alpha = Math.max(0, 0.85 * (1 - sp.age / sp.maxAge));
+            const alpha = Math.max(0, 0.88 * (1 - sp.age / sp.maxAge));
             ctx.fillStyle = sp.color;
             ctx.globalAlpha = alpha;
             ctx.beginPath();
@@ -1430,13 +1437,12 @@
             ctx.globalAlpha = 1;
         }
 
-        // Radar
         const rw = radarCanvas.width;
         const rh = radarCanvas.height;
         const rcx = rw / 2;
         const rcy = rh / 2;
         const rRad = rw / 2 - 4;
-        const range = 175;
+        const range = 220;
 
         radarCtx.clearRect(0, 0, rw, rh);
         radarCtx.save();
@@ -1444,7 +1450,7 @@
         radarCtx.arc(rcx, rcy, rRad, 0, Math.PI * 2);
         radarCtx.clip();
 
-        radarCtx.fillStyle = 'rgba(8, 13, 28, 0.92)';
+        radarCtx.fillStyle = 'rgba(8, 13, 28, 0.94)';
         radarCtx.fillRect(0, 0, rw, rh);
 
         radarCtx.fillStyle = 'rgba(0, 255, 170, 0.55)';
