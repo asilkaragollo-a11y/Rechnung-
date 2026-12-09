@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VICE 6 NEON 3D - Mega City Edition</title>
+    <title>VICE 6 NEON 3D - Realistic City & Damage Edition</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
         body {
@@ -44,12 +44,12 @@
             box-shadow: 0 0 22px rgba(0, 240, 255, 0.35);
         }
         .hud-panel {
-            background: rgba(10, 15, 34, 0.9);
+            background: rgba(10, 15, 34, 0.92);
             border: 1px solid rgba(255, 42, 133, 0.65);
             border-radius: 12px;
             padding: 12px 16px;
-            min-width: 268px;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+            min-width: 278px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
         }
         .stars {
             font-size: 22px;
@@ -63,7 +63,7 @@
             color: #dce6f7;
         }
         .hud-row strong { color: #00f0ff; }
-        .speedo { text-align: right; min-width: 235px; }
+        .speedo { text-align: right; min-width: 245px; }
         .speedo-val {
             font-size: 38px;
             font-weight: 900;
@@ -91,6 +91,11 @@
             background: rgba(255, 255, 255, 0.16);
             border-radius: 4px;
             overflow: hidden;
+        }
+        #hp-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #ff1e42, #22c55e);
         }
         #turbo-bar {
             width: 100%;
@@ -121,7 +126,7 @@
             top: 185px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(10, 15, 34, 0.95);
+            background: rgba(10, 15, 34, 0.96);
             border: 1px solid #00f0ff;
             color: #00f0ff;
             padding: 8px 20px;
@@ -194,10 +199,10 @@
         <canvas id="radar" width="152" height="152"></canvas>
         <div class="hud-panel">
             <div class="stars" id="hud-stars"><span class="dim">★★★★★</span></div>
-            <div class="hud-row">WAGEN: <strong id="hud-car-name">ROADSTER APEX</strong></div>
+            <div class="hud-row">WAGEN: <strong id="hud-car-name">VULCAN GT-R</strong></div>
             <div class="hud-row">HÖHE: <strong id="hud-alt">0.0 m</strong> &nbsp;|&nbsp; DACH: <strong id="hud-roof">NEIN</strong></div>
-            <div class="hud-row">PUNKTE: <strong id="hud-score">0</strong> &nbsp;|&nbsp; GLAS: <strong id="hud-glass">0</strong></div>
-            <div class="hud-row">NPCs: <strong id="hud-peds">0</strong> &nbsp;|&nbsp; SOUND: <strong id="hud-sound">AN</strong></div>
+            <div class="hud-row">PUNKTE: <strong id="hud-score">0</strong> &nbsp;|&nbsp; WRECKS: <strong id="hud-wrecks">0</strong></div>
+            <div class="hud-row">GLAS: <strong id="hud-glass">0</strong> &nbsp;|&nbsp; SOUND: <strong id="hud-sound">AN</strong></div>
             <div id="bust-bar-wrap"><div id="bust-bar"></div></div>
         </div>
     </div>
@@ -205,6 +210,8 @@
         <div class="speedo-val" id="hud-speed">0</div>
         <div class="speedo-unit">KM/H</div>
         <div class="hud-row" id="hud-status">STATUS: <strong>CRUISING</strong></div>
+        <div class="bar-label"><span>WAGEN-ZUSTAND</span><span id="hud-hp-pct">100%</span></div>
+        <div class="bar-wrap"><div id="hp-bar"></div></div>
         <div class="bar-label"><span>NITRO TURBO (SHIFT)</span><span id="hud-turbo-pct">100%</span></div>
         <div class="bar-wrap"><div id="turbo-bar"></div></div>
         <div class="bar-label"><span>RAKETENFLUG (F)</span><span id="hud-flight-pct">100%</span></div>
@@ -212,11 +219,11 @@
     </div>
 </div>
 
-<div id="toast">GLAS ZERBROCHEN! +200</div>
+<div id="toast">WAGEN SCHROTT! NÄCHSTER WAGEN</div>
 
 <div id="controls-hint">
     <span>WASD</span> Fahren &nbsp;|&nbsp;
-    <span>F</span> Raketenflug (weißer Rauch) &nbsp;|&nbsp;
+    <span>F</span> Raketenflug &nbsp;|&nbsp;
     <span>E</span> Wand hochfahren &nbsp;|&nbsp;
     <span>SHIFT</span> Nitro &nbsp;|&nbsp;
     <span>LEERTASTE</span> Drift &nbsp;|&nbsp;
@@ -335,12 +342,27 @@
                 this.flightGain.gain.setTargetAtTime(0, now, 0.05);
                 return;
             }
-            const norm = Math.min(1, speedKmh / 220);
-            this.engineOsc.frequency.setTargetAtTime(52 + norm * 140 + (isTurbo ? 35 : 0), now, 0.06);
-            this.engineGain.gain.setTargetAtTime(0.03 + norm * 0.04, now, 0.08);
+            const norm = Math.min(1, speedKmh / 240);
+            this.engineOsc.frequency.setTargetAtTime(56 + norm * 165 + (isTurbo ? 40 : 0), now, 0.06);
+            this.engineGain.gain.setTargetAtTime(0.035 + norm * 0.045, now, 0.08);
             this.driftGain.gain.setTargetAtTime(isDrifting ? 0.065 : 0, now, 0.05);
             this.turboGain.gain.setTargetAtTime(isTurbo ? 0.085 : 0, now, 0.05);
-            this.flightGain.gain.setTargetAtTime(isFlying ? 0.12 : 0, now, 0.05);
+            this.flightGain.gain.setTargetAtTime(isFlying ? 0.13 : 0, now, 0.05);
+        }
+        playCrash(heavy) {
+            if (!this.initialized || !this.ctx || this.muted) return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(heavy ? 140 : 190, now);
+            osc.frequency.exponentialRampToValueAtTime(34, now + (heavy ? 0.28 : 0.16));
+            gain.gain.setValueAtTime(heavy ? 0.16 : 0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + (heavy ? 0.3 : 0.18));
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + (heavy ? 0.31 : 0.19));
         }
         playGlassShatter() {
             if (!this.initialized || !this.ctx || this.muted) return;
@@ -383,26 +405,27 @@
 
     const sound = new SoundEngine();
 
-    // Große Map (-720 bis +720, 19 Straßenachsen, 18x18 Blöcke)
+    // Große Stadt (-720 bis +720)
     const WORLD_HALF = 720;
     const roadCoords = [];
     const blockCoords = [];
     for (let c = -720; c <= 720; c += 80) roadCoords.push(c);
     for (let c = -680; c <= 680; c += 80) blockCoords.push(c);
 
-    const neonPalette = ['#ff2a85', '#00f0ff', '#a855f7', '#ff7b00', '#00ffaa'];
-    const archThemes = [
-        { wallMain: '#293654', wallSide: '#1b243b', roof: '#38486e', trim: '#64748b' },
-        { wallMain: '#382a54', wallSide: '#241a38', roof: '#4c3973', trim: '#8b5cf6' },
-        { wallMain: '#233b4d', wallSide: '#162733', roof: '#2f5069', trim: '#38bdf8' },
-        { wallMain: '#47313b', wallSide: '#2e1f26', roof: '#5e414e', trim: '#fb7185' }
+    // Realistischere Häuser-Stile (Wohnhaus, Büro-Turm, Loft, Showroom)
+    const houseStyles = [
+        { wall: '#c8b8a6', side: '#9e8d7b', roof: '#475569', trim: '#e2e8f0', winLit: '#fde68a', winDark: '#1e293b', accent: '#0ea5e9' },
+        { wall: '#94a3b8', side: '#64748b', roof: '#334155', trim: '#cbd5e1', winLit: '#bae6fd', winDark: '#0f172a', accent: '#f97316' },
+        { wall: '#b4533c', side: '#833827', roof: '#3f3f46', trim: '#f5d0c5', winLit: '#fef08a', winDark: '#27272a', accent: '#38bdf8' },
+        { wall: '#6b7280', side: '#4b5563', roof: '#1f2937', trim: '#d1d5db', winLit: '#93c5fd', winDark: '#111827', accent: '#ec4899' }
     ];
 
+    // 4 krassere Sportwagen
     const SPORTS_CARS = [
-        { name: 'ROADSTER APEX', color: '#e11d48', accent: '#38bdf8', roofGlass: '#1d4ed8', accel: 60, turnRate: 2.85, driftTurnRate: 3.75, isRoadster: true },
-        { name: 'CYBER PHANTOM', color: '#00d8ff', accent: '#ff2a85', roofGlass: '#0f172a', accel: 62, turnRate: 2.65, driftTurnRate: 3.55, isRoadster: false },
-        { name: 'SOLAR GT', color: '#f59e0b', accent: '#ffffff', roofGlass: '#1e293b', accel: 66, turnRate: 2.9, driftTurnRate: 3.8, isRoadster: false },
-        { name: 'NIGHT SHADOW', color: '#8b5cf6', accent: '#00ffaa', roofGlass: '#1e1b4b', accel: 59, turnRate: 3.1, driftTurnRate: 3.95, isRoadster: false }
+        { name: 'VULCAN GT-R', color: '#dc2626', accent: '#f8fafc', roofGlass: '#0f172a', accel: 66, turnRate: 2.95, driftTurnRate: 3.85, isRoadster: false },
+        { name: 'PHANTOM V12', color: '#0284c7', accent: '#38bdf8', roofGlass: '#090d1a', accel: 70, turnRate: 2.8, driftTurnRate: 3.7, isRoadster: true },
+        { name: 'SOLAR HYPER', color: '#ea580c', accent: '#fde047', roofGlass: '#1e293b', accel: 74, turnRate: 3.0, driftTurnRate: 3.9, isRoadster: false },
+        { name: 'SHADOW EVO', color: '#7c3aed', accent: '#22d3ee', roofGlass: '#111827', accel: 68, turnRate: 3.15, driftTurnRate: 4.05, isRoadster: false }
     ];
 
     const buildings = [];
@@ -415,16 +438,15 @@
             const bx = blockCoords[ix];
             const bz = blockCoords[iz];
             const seed = Math.abs(Math.sin(bx * 12.9898 + bz * 78.233));
-            const h = 15 + seed * 15;
+            const h = 16 + seed * 18;
             const w = 44;
             const d = 44;
-            const neon = neonPalette[(ix + iz) % neonPalette.length];
-            const theme = archThemes[(ix * 3 + iz) % archThemes.length];
-            const isGlass = (ix + iz) % 3 === 0;
-            const hasRooftopUnit = seed > 0.45;
+            const style = houseStyles[(ix * 5 + iz * 3) % houseStyles.length];
+            const isGlass = (ix + iz) % 4 === 0;
+            const floors = Math.max(3, Math.floor(h / 4.2));
 
             const boxEntry = {
-                x: bx, z: bz, w, d, h, neon, theme, isGlass, hasRooftopUnit,
+                x: bx, z: bz, w, d, h, style, isGlass, floors, seed,
                 minX: bx - w / 2, maxX: bx + w / 2, minZ: bz - d / 2, maxZ: bz + d / 2
             };
             buildings.push(boxEntry);
@@ -487,7 +509,8 @@
         vy: 0,
         vz: 0,
         yaw: 0,
-        radius: 1.75,
+        radius: 1.85,
+        hp: 100,
         turboEnergy: 100,
         flightEnergy: 100,
         isClimbing: false
@@ -498,7 +521,7 @@
     const smokeParticles = [];
     const glassShards = [];
 
-    const sportsColors = ['#00f0ff', '#a855f7', '#ffbe0b', '#06d6a0', '#f72585', '#3a86ff', '#ff5400', '#80ed99'];
+    const sportsColors = ['#0ea5e9', '#a855f7', '#eab308', '#10b981', '#f43f5e', '#f97316', '#6366f1', '#14b8a6'];
     const skinTones = ['#f5cba7', '#e0ac69', '#c68642', '#8d5524', '#6b3e26', '#f1c27d'];
     const outfitColors = ['#334155', '#1e3a8a', '#7f1d1d', '#065f46', '#4c1d95', '#9a3412', '#374151', '#0f766e'];
     const pantsColors = ['#1e293b', '#172554', '#27272a', '#1f2937'];
@@ -513,7 +536,7 @@
             const along = -660 + ((i * 97) % 1320);
             let x = axis === 'x' ? along : roadLine + laneOffset;
             let z = axis === 'z' ? along : roadLine + laneOffset;
-            if (Math.hypot(x - player.x, z - player.z) < 32) x += 120;
+            if (Math.hypot(x - player.x, z - player.z) < 34) x += 120;
 
             trafficCars.push({
                 x,
@@ -526,7 +549,10 @@
                 color: isCop ? '#1d4ed8' : sportsColors[i % sportsColors.length],
                 axis,
                 dir: laneOffset >= 0 ? 1 : -1,
-                radius: 1.75
+                radius: 1.85,
+                hp: 100,
+                wrecked: false,
+                hitCooldown: 0
             });
         }
     }
@@ -539,12 +565,7 @@
             const x = bx + (i % 2 === 0 ? 1 : -1) * 25;
             const z = bz + (((i >> 1) % 2 === 0 ? 1 : -1) * 25);
             pedestrians.push({
-                x,
-                y: 0,
-                z,
-                vx: 0,
-                vy: 0,
-                vz: 0,
+                x, y: 0, z, vx: 0, vy: 0, vz: 0,
                 yaw: Math.random() * Math.PI * 2,
                 walkSpeed: 3.2 + (i % 3) * 0.5,
                 skin: skinTones[i % skinTones.length],
@@ -565,12 +586,13 @@
         toast.textContent = text;
         toast.style.opacity = '1';
         if (toastTimeout) clearTimeout(toastTimeout);
-        toastTimeout = setTimeout(() => { toast.style.opacity = '0'; }, 1400);
+        toastTimeout = setTimeout(() => { toast.style.opacity = '0'; }, 1500);
     }
 
-    function equipPlayerCar(idx) {
+    function equipPlayerCar(idx, healFull = true) {
         currentCarIndex = ((idx % SPORTS_CARS.length) + SPORTS_CARS.length) % SPORTS_CARS.length;
         const spec = SPORTS_CARS[currentCarIndex];
+        if (healFull) player.hp = 100;
         document.getElementById('hud-car-name').textContent = spec.name;
         sound.playCarSwitch();
         showToast('WAGEN: ' + spec.name);
@@ -589,6 +611,81 @@
             if (px > c.minX - margin && px < c.maxX + margin && pz > c.minZ - margin && pz < c.maxZ + margin) return true;
         }
         return false;
+    }
+
+    let isBusted = false;
+    let wantedStars = 0;
+    let score = 0;
+    let wrecksCount = 0;
+    let glassBrokenCount = 0;
+    let playerHitCooldown = 0;
+    let escapeTimer = 0;
+    let bustProgress = 0;
+    let smokeTimer = 0;
+    let rocketSmokeTimer = 0;
+    let simTime = 0;
+
+    function spawnSmoke(x, y, z, color, vxExtra, vyExtra, vzExtra, startSize, growRate, maxAge) {
+        smokeParticles.push({
+            x: x + (Math.random() - 0.5) * 0.55,
+            y: y + 0.25,
+            z: z + (Math.random() - 0.5) * 0.55,
+            vx: (Math.random() - 0.5) * 2.2 + (vxExtra || 0),
+            vy: (vyExtra !== undefined ? vyExtra : 1.8) + Math.random() * 1.6,
+            vz: (Math.random() - 0.5) * 2.2 + (vzExtra || 0),
+            size: startSize || 0.55,
+            growRate: growRate || 1.3,
+            color: color || '#e2e8f0',
+            age: 0,
+            maxAge: maxAge || 0.8
+        });
+    }
+
+    function spawnRocketExhaust(px, py, pz, yaw, forwardX, forwardZ, rightX) {
+        const rearOff = -2.35;
+        for (let side = -1; side <= 1; side += 2) {
+            const ex = px + rightX * side * 0.78 + forwardX * rearOff;
+            const ez = pz - Math.sin(yaw) * side * 0.78 + forwardZ * rearOff;
+            spawnSmoke(
+                ex, py + 0.15, ez, '#ffffff',
+                -forwardX * (6.5 + Math.random() * 4),
+                -4.8 - Math.random() * 3.5,
+                -forwardZ * (6.5 + Math.random() * 4),
+                0.9 + Math.random() * 0.45, 2.9, 1.0
+            );
+            spawnSmoke(
+                ex, py + 0.1, ez, '#f1f5f9',
+                -forwardX * (4.5 + Math.random() * 3),
+                -3.2 - Math.random() * 2.5,
+                -forwardZ * (4.5 + Math.random() * 3),
+                1.1 + Math.random() * 0.5, 3.3, 1.15
+            );
+        }
+    }
+
+    function spawnGlassShards(x, z, vx, vz) {
+        for (let i = 0; i < 20; i++) {
+            glassShards.push({
+                x, y: 1.5 + Math.random() * 2.5, z,
+                vx: vx * 0.45 + (Math.random() - 0.5) * 14,
+                vy: 4 + Math.random() * 6,
+                vz: vz * 0.45 + (Math.random() - 0.5) * 14,
+                color: i % 2 === 0 ? '#67f5ff' : '#ffffff',
+                age: 0, maxAge: 1.0
+            });
+        }
+    }
+
+    function damagePlayerCar(amount) {
+        if (amount <= 0) return;
+        player.hp = Math.max(0, player.hp - amount);
+        if (player.hp <= 0) {
+            wrecksCount++;
+            spawnSmoke(player.x, player.y + 0.5, player.z, '#334155', 0, 3.5, 0, 1.4, 3.2, 1.3);
+            sound.playCrash(true);
+            equipPlayerCar(currentCarIndex + 1, true);
+            showToast('WAGEN SCHROTT! WECHSEL AUF ' + SPORTS_CARS[currentCarIndex].name);
+        }
     }
 
     function handlePlayerBuildingsAndWalls(dt, wantsClimb, isFlying) {
@@ -622,12 +719,18 @@
                     player.x += (toCenterX / len) * 4.8 * dt;
                     player.z += (toCenterZ / len) * 4.8 * dt;
                 } else {
+                    const impactSpeed = Math.hypot(player.vx, player.vz);
                     const dist = Math.sqrt(distSq) || 0.001;
                     const overlap = player.radius - dist;
                     player.x += (dx / dist) * overlap;
                     player.z += (dz / dist) * overlap;
-                    player.vx *= 0.65;
-                    player.vz *= 0.65;
+                    player.vx *= 0.62;
+                    player.vz *= 0.62;
+                    if (impactSpeed > 9 && playerHitCooldown <= 0) {
+                        playerHitCooldown = 0.35;
+                        sound.playCrash(impactSpeed > 22);
+                        damagePlayerCar(Math.min(28, impactSpeed * 0.75));
+                    }
                 }
             }
         }
@@ -653,69 +756,6 @@
                     entity.vz *= dampen;
                 }
             }
-        }
-    }
-
-    let isBusted = false;
-    let wantedStars = 0;
-    let score = 0;
-    let glassBrokenCount = 0;
-    let pedsHitCount = 0;
-    let policeCooldown = 0;
-    let escapeTimer = 0;
-    let bustProgress = 0;
-    let smokeTimer = 0;
-    let rocketSmokeTimer = 0;
-    let simTime = 0;
-
-    function spawnSmoke(x, y, z, color, vxExtra, vyExtra, vzExtra, startSize, growRate, maxAge) {
-        smokeParticles.push({
-            x: x + (Math.random() - 0.5) * 0.55,
-            y: y + 0.25,
-            z: z + (Math.random() - 0.5) * 0.55,
-            vx: (Math.random() - 0.5) * 2.2 + (vxExtra || 0),
-            vy: (vyExtra !== undefined ? vyExtra : 1.8) + Math.random() * 1.6,
-            vz: (Math.random() - 0.5) * 2.2 + (vzExtra || 0),
-            size: startSize || 0.55,
-            growRate: growRate || 1.3,
-            color: color || '#e2e8f0',
-            age: 0,
-            maxAge: maxAge || 0.8
-        });
-    }
-
-    function spawnRocketExhaust(px, py, pz, yaw, forwardX, forwardZ, rightX) {
-        const rearOff = -2.2;
-        for (let side = -1; side <= 1; side += 2) {
-            const ex = px + rightX * side * 0.72 + forwardX * rearOff;
-            const ez = pz - Math.sin(yaw) * side * 0.72 + forwardZ * rearOff;
-            spawnSmoke(
-                ex, py + 0.15, ez, '#ffffff',
-                -forwardX * (6 + Math.random() * 4),
-                -4.5 - Math.random() * 3.5,
-                -forwardZ * (6 + Math.random() * 4),
-                0.85 + Math.random() * 0.45, 2.8, 0.95
-            );
-            spawnSmoke(
-                ex, py + 0.1, ez, '#f1f5f9',
-                -forwardX * (4 + Math.random() * 3),
-                -3.0 - Math.random() * 2.5,
-                -forwardZ * (4 + Math.random() * 3),
-                1.05 + Math.random() * 0.5, 3.2, 1.1
-            );
-        }
-    }
-
-    function spawnGlassShards(x, z, vx, vz) {
-        for (let i = 0; i < 20; i++) {
-            glassShards.push({
-                x, y: 1.5 + Math.random() * 2.5, z,
-                vx: vx * 0.45 + (Math.random() - 0.5) * 14,
-                vy: 4 + Math.random() * 6,
-                vz: vz * 0.45 + (Math.random() - 0.5) * 14,
-                color: i % 2 === 0 ? '#67f5ff' : '#ffffff',
-                age: 0, maxAge: 1.0
-            });
         }
     }
 
@@ -752,15 +792,16 @@
         player.vy = 0;
         player.vz = 0;
         player.yaw = 0;
+        player.hp = 100;
         player.turboEnergy = 100;
         player.flightEnergy = 100;
         player.isClimbing = false;
 
         wantedStars = 0;
         score = 0;
+        wrecksCount = 0;
         glassBrokenCount = 0;
-        pedsHitCount = 0;
-        policeCooldown = 0;
+        playerHitCooldown = 0;
         escapeTimer = 0;
         bustProgress = 0;
         isBusted = false;
@@ -782,11 +823,11 @@
         sound.init();
         keys[e.code] = true;
         if (e.code === 'KeyR') resetGame();
-        if (e.code === 'KeyC') equipPlayerCar(currentCarIndex + 1);
-        if (e.code === 'Digit1') equipPlayerCar(0);
-        if (e.code === 'Digit2') equipPlayerCar(1);
-        if (e.code === 'Digit3') equipPlayerCar(2);
-        if (e.code === 'Digit4') equipPlayerCar(3);
+        if (e.code === 'KeyC') equipPlayerCar(currentCarIndex + 1, true);
+        if (e.code === 'Digit1') equipPlayerCar(0, true);
+        if (e.code === 'Digit2') equipPlayerCar(1, true);
+        if (e.code === 'Digit3') equipPlayerCar(2, true);
+        if (e.code === 'Digit4') equipPlayerCar(3, true);
         if (e.code === 'KeyM') {
             const active = sound.toggleMute();
             document.getElementById('hud-sound').textContent = active ? 'AN' : 'AUS';
@@ -798,33 +839,54 @@
 
     resetGame();
 
-    // Kamera sitzt hinter und über dem Wagen und blickt nach vorn auf Straße + Auto
-    const cam = { x: 0, y: 12, z: -18, yaw: 0 };
+    // Saubere Look-At-Kamera: positioniert hinter dem Auto und blickt direkt auf das Auto
+    const cam = {
+        x: 0,
+        y: 9,
+        z: -16,
+        targetX: 0,
+        targetY: 1,
+        targetZ: 0
+    };
 
     function project3D(wx, wy, wz) {
+        const fx = cam.targetX - cam.x;
+        const fy = cam.targetY - cam.y;
+        const fz = cam.targetZ - cam.z;
+        const fLen = Math.hypot(fx, fy, fz) || 1;
+        const fwdX = fx / fLen;
+        const fwdY = fy / fLen;
+        const fwdZ = fz / fLen;
+
+        // Welt-Up (0, 1, 0) kreuz Vorwärtsvektor -> Rechter Kameravektor
+        let rightX = 0 * fwdZ - 1 * fwdY;
+        let rightY = 1 * fwdX - 0 * fwdZ;
+        let rightZ = 0 * fwdY - 0 * fwdX;
+        const rLen = Math.hypot(rightX, rightY, rightZ) || 1;
+        rightX /= rLen;
+        rightY /= rLen;
+        rightZ /= rLen;
+
+        // Echter Kameravektor nach oben (right x fwd)
+        const upX = rightY * fwdZ - rightZ * fwdY;
+        const upY = rightZ * fwdX - rightX * fwdZ;
+        const upZ = rightX * fwdY - rightY * fwdX;
+
         const dx = wx - cam.x;
         const dy = wy - cam.y;
         const dz = wz - cam.z;
 
-        const cosY = Math.cos(-cam.yaw);
-        const sinY = Math.sin(-cam.yaw);
-        const rx = dx * cosY - dz * sinY;
-        const rz = dx * sinY + dz * cosY;
+        const camX = dx * rightX + dy * rightY + dz * rightZ;
+        const camY = dx * upX + dy * upY + dz * upZ;
+        const camZ = dx * fwdX + dy * fwdY + dz * fwdZ;
 
-        // Nach unten geneigter Blickwinkel (-pitch schaut nach unten auf Straße & Auto!)
-        const pitch = -0.34;
-        const cosP = Math.cos(pitch);
-        const sinP = Math.sin(pitch);
-        const py = dy * cosP - rz * sinP;
-        const pz = dy * sinP + rz * cosP;
-
-        if (pz <= 1.2) return null;
-        const fov = Math.min(canvas.width, canvas.height) * 0.9;
+        if (camZ <= 1.2) return null;
+        const fov = Math.min(canvas.width, canvas.height) * 0.92;
         return {
-            sx: canvas.width / 2 + (rx / pz) * fov,
-            sy: canvas.height / 2 - (py / pz) * fov,
-            depth: pz,
-            scale: fov / pz
+            sx: canvas.width / 2 + (camX / camZ) * fov,
+            sy: canvas.height / 2 - (camY / camZ) * fov,
+            depth: camZ,
+            scale: fov / camZ
         };
     }
 
@@ -871,6 +933,49 @@
         }
     }
 
+    // Detaillierte Häuser mit Sockel, Stockwerken, Fensterreihen & Dachaufbau
+    function drawDetailedHouse(b) {
+        const s = b.style;
+        if (b.isGlass) {
+            draw3DBox(b.x, 0.04, b.z, b.w + 4, 0.02, b.d + 4, 0, '#0f766e', '#0f766e', '#0f766e', '#00ffaa');
+            const ps = 2.8;
+            [
+                [-b.w / 2 + ps / 2, -b.d / 2 + ps / 2],
+                [b.w / 2 - ps / 2, -b.d / 2 + ps / 2],
+                [-b.w / 2 + ps / 2, b.d / 2 - ps / 2],
+                [b.w / 2 - ps / 2, d = b.d / 2 - ps / 2]
+            ].forEach(([ox, oz]) => {
+                draw3DBox(b.x + ox, 0, b.z + oz, ps, 6.5, ps, 0, '#64748b', '#475569', '#334155', '#94a3b8');
+            });
+            draw3DBox(b.x, 6.5, b.z, b.w, b.h - 6.5, b.d, 0, s.roof, s.wall, s.side, s.accent);
+            draw3DBox(b.x, b.h - 0.5, b.z, b.w + 1.2, 0.6, b.d + 1.2, 0, s.roof, s.trim, s.trim, s.accent);
+            return;
+        }
+
+        // Sockelgeschoss
+        draw3DBox(b.x, 0, b.z, b.w + 0.6, 3.6, b.d + 0.6, 0, s.side, s.side, '#1e293b', s.trim);
+        // Hauptkörper
+        draw3DBox(b.x, 3.6, b.z, b.w, b.h - 3.6, b.d, 0, s.roof, s.wall, s.side, s.trim);
+
+        // Fensterbänder pro Stockwerk
+        for (let fl = 1; fl < b.floors; fl++) {
+            const fy = 3.2 + fl * ((b.h - 5.0) / b.floors);
+            for (let col = -1; col <= 1; col++) {
+                const lit = ((fl + col + Math.floor(b.seed * 10)) % 3) === 0;
+                const wCol = lit ? s.winLit : s.winDark;
+                draw3DBox(b.x + col * 11, fy, b.z + b.d / 2 + 0.12, 5.2, 1.8, 0.25, 0, wCol, wCol, wCol, s.trim);
+                draw3DBox(b.x + col * 11, fy, b.z - b.d / 2 - 0.12, 5.2, 1.8, 0.25, 0, wCol, wCol, wCol, s.trim);
+                draw3DBox(b.x + b.w / 2 + 0.12, fy, b.z + col * 11, 0.25, 1.8, 5.2, 0, wCol, wCol, wCol, s.trim);
+                draw3DBox(b.x - b.w / 2 - 0.12, fy, b.z + col * 11, 0.25, 1.8, 5.2, 0, wCol, wCol, wCol, s.trim);
+            }
+        }
+
+        // Dachbrüstung & Dach-Technik
+        draw3DBox(b.x, b.h - 0.5, b.z, b.w + 1.2, 0.7, b.d + 1.2, 0, s.roof, s.trim, s.trim, s.accent);
+        draw3DBox(b.x - 7, b.h, b.z - 6, 8.0, 2.4, 7.0, 0, '#64748b', '#475569', '#334155', '#94a3b8');
+        draw3DBox(b.x + 8, b.h, b.z + 7, 5.0, 1.5, 5.0, 0, '#475569', '#334155', '#1e293b', null);
+    }
+
     function drawRealisticHuman3D(ped) {
         const groundY = getFloorHeightAt(ped.x, ped.z, ped.y);
         draw3DBox(ped.x, groundY + 0.02, ped.z, 0.9, 0.02, 0.7, ped.yaw, '#0c1120', '#0c1120', '#0c1120', null);
@@ -906,42 +1011,55 @@
         draw3DBox(hair.x, hair.y, hair.z, 0.38, 0.12, 0.38, ped.yaw, ped.hair, ped.hair, ped.hair, null);
     }
 
-    function drawRoadsterOrCar3D(carX, carY, carZ, carYaw, specOrColor, accentCol, roofGlass, isPolice, isTurbo, isFlying, isRoadster) {
-        const bodyCol = typeof specOrColor === 'string' ? specOrColor : specOrColor.color;
+    // Krassere Sportwagen mit Frontsplitter, Seitenschwellern, Radkästen, Diffusor & Heckflügel
+    function drawSportsCar3D(carX, carY, carZ, carYaw, specOrColor, accentCol, roofGlass, isPolice, isTurbo, isFlying, isRoadster, isWrecked) {
+        const bodyCol = isWrecked ? '#3f3f46' : (typeof specOrColor === 'string' ? specOrColor : specOrColor.color);
         const groundY = getFloorHeightAt(carX, carZ, carY);
 
-        draw3DBox(carX, groundY + 0.02, carZ, 2.6, 0.04, 5.2, carYaw, '#090d1a', '#090d1a', '#090d1a', null);
-        draw3DBox(carX, carY + 0.34, carZ, 2.36, 0.54, 5.0, carYaw, bodyCol, bodyCol, '#0f172a', accentCol);
+        // Schatten
+        draw3DBox(carX, groundY + 0.02, carZ, 2.75, 0.04, 5.4, carYaw, '#090d1a', '#090d1a', '#090d1a', null);
+        // Tiefer Frontsplitter & Seitenschweller
+        draw3DBox(carX, carY + 0.12, carZ, 2.54, 0.14, 5.15, carYaw, '#18181b', '#18181b', '#09090b', accentCol);
+        // Hauptkarosserie
+        draw3DBox(carX, carY + 0.36, carZ, 2.42, 0.52, 4.95, carYaw, bodyCol, bodyCol, '#0f172a', accentCol);
+        // 4 Räder / Radkästen
+        const cos = Math.cos(carYaw), sin = Math.sin(carYaw);
+        [[-1.22, 1.55], [1.22, 1.55], [-1.22, -1.55], [1.22, -1.55]].forEach(([wxOff, wzOff]) => {
+            const wx = carX + wxOff * cos + wzOff * sin;
+            const wz = carZ - wxOff * sin + wzOff * cos;
+            draw3DBox(wx, carY + 0.12, wz, 0.34, 0.68, 0.88, carYaw, '#111827', '#1f2937', '#090d1a', '#64748b');
+        });
+        // Kabine / Dach
+        const cabX = carX - Math.sin(carYaw) * 0.12;
+        const cabZ = carZ - Math.cos(carYaw) * 0.12;
+        draw3DBox(cabX, carY + 0.86, cabZ, 1.82, isRoadster ? 0.38 : 0.5, 2.35, carYaw, roofGlass, '#0f172a', '#1e293b', '#bae6fd');
+        // Scheinwerfer & Heckleuchten
+        const frontX = carX + Math.sin(carYaw) * 2.52;
+        const frontZ = carZ + Math.cos(carYaw) * 2.52;
+        draw3DBox(frontX, carY + 0.56, frontZ, 2.15, 0.13, 0.14, carYaw, '#ffffff', '#e0f2fe', '#e0f2fe', null);
 
-        const cabX = carX - Math.sin(carYaw) * 0.15;
-        const cabZ = carZ - Math.cos(carYaw) * 0.15;
-        draw3DBox(cabX, carY + 0.86, cabZ, 1.8, isRoadster ? 0.4 : 0.5, 2.3, carYaw, roofGlass, '#0f172a', '#1e293b', '#7dd3fc');
+        const rearX = carX - Math.sin(carYaw) * 2.52;
+        const rearZ = carZ - Math.cos(carYaw) * 2.52;
+        draw3DBox(rearX, carY + 0.6, rearZ, 2.22, 0.15, 0.14, carYaw, '#ff1744', '#ff1744', '#ff1744', null);
 
-        const frontX = carX + Math.sin(carYaw) * 2.48;
-        const frontZ = carZ + Math.cos(carYaw) * 2.48;
-        draw3DBox(frontX, carY + 0.58, frontZ, 2.05, 0.12, 0.14, carYaw, '#ffffff', '#e0f2fe', '#e0f2fe', null);
-
-        const rearX = carX - Math.sin(carYaw) * 2.48;
-        const rearZ = carZ - Math.cos(carYaw) * 2.48;
-        draw3DBox(rearX, carY + 0.6, rearZ, 2.15, 0.14, 0.14, carYaw, '#ff1744', '#ff1744', '#ff1744', null);
-
-        const wingX = carX - Math.sin(carYaw) * 2.15;
-        const wingZ = carZ - Math.cos(carYaw) * 2.15;
-        draw3DBox(wingX, carY + 1.02, wingZ, 2.45, 0.11, 0.5, carYaw, accentCol, bodyCol, bodyCol, null);
+        // Sport-Heckflügel
+        const wingX = carX - Math.sin(carYaw) * 2.18;
+        const wingZ = carZ - Math.cos(carYaw) * 2.18;
+        draw3DBox(wingX, carY + 1.06, wingZ, 2.56, 0.12, 0.54, carYaw, accentCol, bodyCol, bodyCol, null);
 
         if (isPolice) {
             const flash = Math.floor(simTime * 12) % 2 === 0;
             draw3DBox(cabX, carY + 1.38, cabZ, 1.35, 0.22, 0.38, carYaw, flash ? '#0088ff' : '#ff1e42', flash ? '#0088ff' : '#ff1e42', '#ffffff', null);
         }
 
-        if (isTurbo) {
+        if (isTurbo && !isWrecked) {
             const flameX = carX - Math.sin(carYaw) * 3.15;
             const flameZ = carZ - Math.cos(carYaw) * 3.15;
-            draw3DBox(flameX, carY + 0.48, flameZ, 1.3, 0.28, 1.5, carYaw, '#00f0ff', '#38bdf8', '#38bdf8', '#ffffff');
+            draw3DBox(flameX, carY + 0.48, flameZ, 1.35, 0.28, 1.55, carYaw, '#00f0ff', '#38bdf8', '#38bdf8', '#ffffff');
         }
 
-        if (isFlying) {
-            draw3DBox(carX, carY + 0.06, carZ, 1.85, 0.25, 3.2, carYaw, '#ffffff', '#e2e8f0', '#38bdf8', '#ffffff');
+        if (isFlying && !isWrecked) {
+            draw3DBox(carX, carY + 0.06, carZ, 1.9, 0.25, 3.2, carYaw, '#ffffff', '#e2e8f0', '#38bdf8', '#ffffff');
         }
     }
 
@@ -952,7 +1070,7 @@
         }
 
         simTime += dt;
-        if (policeCooldown > 0) policeCooldown -= dt;
+        if (playerHitCooldown > 0) playerHitCooldown -= dt;
 
         const carSpec = SPORTS_CARS[currentCarIndex];
         const forwardX = Math.sin(player.yaw);
@@ -960,7 +1078,7 @@
         const rightX = Math.cos(player.yaw);
         const rightZ = -Math.sin(player.yaw);
 
-        const throttle = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 0.8 : 0);
+        const throttle = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 0.85 : 0);
         const steerInput = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
         const handbrake = Boolean(keys['Space']);
         const wantsTurbo = Boolean(keys['ShiftLeft'] || keys['ShiftRight']) && throttle > 0 && player.turboEnergy > 2;
@@ -996,11 +1114,11 @@
         const turnRate = handbrake ? carSpec.driftTurnRate : carSpec.turnRate;
         player.yaw = normalizeAngle(player.yaw + steerInput * turnRate * speedFactor * reverseSign * dt);
 
-        const turboBonus = wantsTurbo ? 40 : (isFlying ? 14 : 0);
+        const turboBonus = wantsTurbo ? 44 : (isFlying ? 15 : 0);
         const newForwardSpeed = forwardSpeed + (throttle * carSpec.accel + turboBonus) * dt;
         const grip = isFlying ? 2.4 : (handbrake ? 1.9 : 8.8);
         const newLateralSpeed = lateralSpeed * Math.exp(-grip * dt);
-        const drag = Math.exp(-(wantsTurbo ? 0.45 : 0.68) * dt);
+        const drag = Math.exp(-(wantsTurbo ? 0.45 : 0.66) * dt);
 
         const updatedForward = newForwardSpeed * drag;
         player.vx = forwardX * updatedForward + rightX * newLateralSpeed;
@@ -1023,19 +1141,20 @@
         if (isFlying) {
             rocketSmokeTimer -= dt;
             if (rocketSmokeTimer <= 0) {
-                rocketSmokeTimer = 0.022;
+                rocketSmokeTimer = 0.02;
                 spawnRocketExhaust(player.x, player.y, player.z, player.yaw, forwardX, forwardZ, rightX);
             }
             if (player.y > 2.5) score += 45 * dt;
         }
 
+        // Qualm bei angeschlagenem Wagen oder Drift/Turbo
         const isDrifting = player.y <= floorY + 0.1 && Math.abs(updatedForward) > 7 && (handbrake || Math.abs(newLateralSpeed) > 2.8);
-        if (isDrifting || wantsTurbo) {
+        if (isDrifting || wantsTurbo || player.hp < 45) {
             smokeTimer -= dt;
             if (smokeTimer <= 0) {
-                smokeTimer = 0.04;
-                const rearOff = -1.6;
-                const smokeCol = wantsTurbo ? '#38bdf8' : '#e2e8f0';
+                smokeTimer = player.hp < 45 ? 0.07 : 0.04;
+                const rearOff = -1.7;
+                const smokeCol = player.hp < 45 ? '#64748b' : (wantsTurbo ? '#38bdf8' : '#e2e8f0');
                 spawnSmoke(player.x - rightX * 1.1 + forwardX * rearOff, player.y, player.z - rightZ * 1.1 + forwardZ * rearOff, smokeCol, 0, 1.8, 0, 0.55, 1.3, 0.75);
                 spawnSmoke(player.x + rightX * 1.1 + forwardX * rearOff, player.y, player.z + rightZ * 1.1 + forwardZ * rearOff, smokeCol, 0, 1.8, 0, 0.55, 1.3, 0.75);
             }
@@ -1048,22 +1167,28 @@
 
         sound.updateContinuous(speedKmh, isDrifting, wantsTurbo, isFlying, false);
 
+        // NPC-Autos: Sterne gibt es NUR wenn DU gegen ein Auto knallst!
         let closestCopDist = Infinity;
         for (let i = 0; i < trafficCars.length; i++) {
             const npc = trafficCars[i];
+            if (npc.hitCooldown > 0) npc.hitCooldown -= dt;
+
             const dxToPlayer = player.x - npc.x;
             const dzToPlayer = player.z - npc.z;
             const distToPlayer = Math.hypot(dxToPlayer, dzToPlayer) || 0.001;
 
-            if (npc.isCop) {
-                closestCopDist = Math.min(closestCopDist, distToPlayer);
-                if (wantedStars === 0 && speedKmh > 135 && distToPlayer < 75 && player.y < 5 && policeCooldown <= 0) {
-                    wantedStars = 1;
-                    policeCooldown = 2.0;
-                }
-            }
+            if (npc.isCop) closestCopDist = Math.min(closestCopDist, distToPlayer);
 
-            if (npc.isCop && wantedStars >= 1) {
+            if (npc.wrecked) {
+                // Kaputtes Auto rutscht langsam aus und qualmt
+                npc.x += npc.vx * dt;
+                npc.z += npc.vz * dt;
+                npc.vx *= Math.exp(-3.5 * dt);
+                npc.vz *= Math.exp(-3.5 * dt);
+                if (Math.random() < 0.25) {
+                    spawnSmoke(npc.x, 0.5, npc.z, '#475569', 0, 2.2, 0, 0.6, 1.5, 0.7);
+                }
+            } else if (npc.isCop && wantedStars >= 1) {
                 let desiredYaw = Math.atan2(dxToPlayer, dzToPlayer);
                 const lookAhead = 8.5;
                 if (isPointInsideCollider(npc.x + Math.sin(desiredYaw) * lookAhead, npc.z + Math.cos(desiredYaw) * lookAhead, 2.0)) {
@@ -1102,24 +1227,56 @@
             resolveNpcCircleColliders(npc, 0.55);
             checkGlassBreak(npc);
 
+            // Kollision Spieler <-> Gegner-Auto
             const colDist = player.radius + npc.radius;
-            if (distToPlayer < colDist && player.y < 2.1) {
-                const nx = dxToPlayer / distToPlayer;
-                const nz = dzToPlayer / distToPlayer;
+            if (distToPlayer < colDist && player.y < 2.2) {
+                const nx = -dxToPlayer / distToPlayer; // Richtung vom Spieler zum NPC
+                const nz = -dzToPlayer / distToPlayer;
                 const push = colDist - distToPlayer;
-                player.x += nx * push * 0.65;
-                player.z += nz * push * 0.65;
-                npc.x -= nx * push * 0.35;
-                npc.z -= nz * push * 0.35;
-                player.vx += nx * 8;
-                player.vz += nz * 8;
-                if (policeCooldown <= 0) {
-                    wantedStars = Math.min(5, wantedStars + 1);
-                    policeCooldown = 1.8;
+
+                // Relativgeschwindigkeit Richtung NPC
+                const playerIntoNpc = player.vx * nx + player.vz * nz;
+                const npcIntoPlayer = npc.vx * (-nx) + npc.vz * (-nz);
+                const playerCausedHit = playerIntoNpc > npcIntoPlayer + 2.5 || speedMps > 7;
+
+                player.x -= nx * push * 0.45;
+                player.z -= nz * push * 0.45;
+                npc.x += nx * push * 0.75;
+                npc.z += nz * push * 0.75;
+
+                // Gegner rutscht spürbar weg und dreht sich leicht
+                const slideForce = Math.max(12, playerIntoNpc * 1.15);
+                npc.vx = nx * slideForce + (Math.random() - 0.5) * 6;
+                npc.vz = nz * slideForce + (Math.random() - 0.5) * 6;
+                npc.yaw = normalizeAngle(npc.yaw + (Math.random() - 0.5) * 0.65);
+
+                player.vx *= 0.72;
+                player.vz *= 0.72;
+
+                if (npc.hitCooldown <= 0) {
+                    npc.hitCooldown = 0.35;
+                    const dmg = Math.max(25, playerIntoNpc * 2.2);
+                    npc.hp = Math.max(0, npc.hp - dmg);
+                    if (npc.hp <= 0 && !npc.wrecked) {
+                        npc.wrecked = true;
+                        score += 350;
+                        spawnSmoke(npc.x, 0.6, npc.z, '#e2e8f0', 0, 3.0, 0, 1.2, 2.8, 1.1);
+                        showToast('GEGNER-WAGEN ZERSTÖRT! +350');
+                    }
+
+                    // Nur wenn DU der Angreifer/Aufpraller warst, bekommst du Sterne!
+                    if (playerCausedHit && !npc.wrecked) {
+                        wantedStars = Math.min(5, wantedStars + 1);
+                        showToast('AUTO GERAMMT! ★');
+                    }
+
+                    sound.playCrash(playerIntoNpc > 16);
+                    damagePlayerCar(Math.min(24, Math.max(6, Math.abs(playerIntoNpc) * 0.85)));
                 }
             }
         }
 
+        // Passanten-NPCs
         for (let i = 0; i < pedestrians.length; i++) {
             const ped = pedestrians[i];
             if (ped.aiState === 'HIT') {
@@ -1137,9 +1294,7 @@
                     ped.x = bx + 25;
                     ped.y = 0;
                     ped.z = bz - 25;
-                    ped.vx = 0;
-                    ped.vy = 0;
-                    ped.vz = 0;
+                    ped.vx = 0; ped.vy = 0; ped.vz = 0;
                     ped.aiState = 'WANDER';
                 }
                 continue;
@@ -1157,6 +1312,7 @@
             }
             for (let j = 0; j < trafficCars.length; j++) {
                 const c = trafficCars[j];
+                if (c.wrecked) continue;
                 const ddx = ped.x - c.x;
                 const ddz = ped.z - c.z;
                 const dd = Math.hypot(ddx, ddz);
@@ -1194,20 +1350,16 @@
             if (distP < player.radius + ped.radius && speedMps > 1.8 && player.y < 2.0) {
                 ped.aiState = 'HIT';
                 ped.stateTimer = 3.0;
-                pedsHitCount++;
                 score += 150;
                 showToast('NPC ERFASST! +150');
                 const len = Math.max(1, speedMps);
                 ped.vx = (player.vx / len) * 18 + (Math.random() - 0.5) * 7;
                 ped.vy = 7.0;
                 ped.vz = (player.vz / len) * 18 + (Math.random() - 0.5) * 7;
-                if (policeCooldown <= 0) {
-                    wantedStars = Math.min(5, wantedStars + 1);
-                    policeCooldown = 1.8;
-                }
             }
         }
 
+        // Fahndungsabbau & Busted
         if (wantedStars > 0) {
             if (closestCopDist > 130 || player.y > 8) {
                 escapeTimer += dt;
@@ -1224,7 +1376,7 @@
                 if (bustProgress >= 1.0) {
                     isBusted = true;
                     document.getElementById('overlay-text').textContent =
-                        'Du wurdest verhaftet! Punkte: ' + Math.floor(score) + ' | Glas: ' + glassBrokenCount + ' | NPCs: ' + pedsHitCount;
+                        'Du wurdest verhaftet! Punkte: ' + Math.floor(score) + ' | Wrecks: ' + wrecksCount + ' | Glas: ' + glassBrokenCount;
                     document.getElementById('overlay').style.display = 'flex';
                 }
             } else {
@@ -1254,28 +1406,33 @@
             if (sh.age >= sh.maxAge) glassShards.splice(i, 1);
         }
 
-        // Chase-Kamera hinter dem Spielerwagen
-        const camDist = (wantsTurbo || isFlying) ? 19 : 16.5;
+        // Kamera direkt hinter dem Wagen und auf den Wagen gerichtet
+        const camDist = (wantsTurbo || isFlying) ? 18.5 : 16.0;
         const targetCamX = player.x - Math.sin(player.yaw) * camDist;
         const targetCamZ = player.z - Math.cos(player.yaw) * camDist;
-        const targetCamY = player.y + ((wantsTurbo || isFlying) ? 10.5 : 8.8);
+        const targetCamY = player.y + ((wantsTurbo || isFlying) ? 8.2 : 6.8);
 
-        cam.x += (targetCamX - cam.x) * Math.min(1, 9 * dt);
-        cam.z += (targetCamZ - cam.z) * Math.min(1, 9 * dt);
-        cam.y += (targetCamY - cam.y) * Math.min(1, 8 * dt);
+        cam.x += (targetCamX - cam.x) * Math.min(1, 10 * dt);
+        cam.z += (targetCamZ - cam.z) * Math.min(1, 10 * dt);
+        cam.y += (targetCamY - cam.y) * Math.min(1, 9 * dt);
 
-        const yawDiff = normalizeAngle(player.yaw - cam.yaw);
-        cam.yaw = normalizeAngle(cam.yaw + yawDiff * Math.min(1, 8.5 * dt));
+        cam.targetX = player.x + Math.sin(player.yaw) * 4.5;
+        cam.targetY = player.y + 1.2;
+        cam.targetZ = player.z + Math.cos(player.yaw) * 4.5;
 
+        // HUD aktualisieren
         document.getElementById('hud-speed').textContent = Math.round(speedKmh);
         document.getElementById('hud-alt').textContent = player.y.toFixed(1) + ' m';
         document.getElementById('hud-roof').textContent = floorY > 0.5 ? 'JA' : 'NEIN';
         document.getElementById('hud-score').textContent = Math.floor(score);
+        document.getElementById('hud-wrecks').textContent = wrecksCount;
         document.getElementById('hud-glass').textContent = glassBrokenCount;
-        document.getElementById('hud-peds').textContent = pedsHitCount;
 
+        const hpPct = Math.round(player.hp);
         const turboPct = Math.round(player.turboEnergy);
         const flightPct = Math.round(player.flightEnergy);
+        document.getElementById('hp-bar').style.width = hpPct + '%';
+        document.getElementById('hud-hp-pct').textContent = hpPct + '%';
         document.getElementById('turbo-bar').style.width = turboPct + '%';
         document.getElementById('hud-turbo-pct').textContent = turboPct + '%';
         document.getElementById('flight-bar').style.width = flightPct + '%';
@@ -1373,43 +1530,20 @@
         for (let i = 0; i < renderList.length; i++) {
             const item = renderList[i];
             if (item.type === 'building') {
-                const b = item.data;
-                const t = b.theme;
-                if (b.isGlass) {
-                    draw3DBox(b.x, 0.04, b.z, b.w + 4, 0.02, b.d + 4, 0, '#0f766e', '#0f766e', '#0f766e', '#00ffaa');
-                    const ps = 2.8;
-                    [
-                        [-b.w / 2 + ps / 2, -b.d / 2 + ps / 2],
-                        [b.w / 2 - ps / 2, -b.d / 2 + ps / 2],
-                        [-b.w / 2 + ps / 2, b.d / 2 - ps / 2],
-                        [b.w / 2 - ps / 2, b.d / 2 - ps / 2]
-                    ].forEach(([ox, oz]) => {
-                        draw3DBox(b.x + ox, 0, b.z + oz, ps, 6.5, ps, 0, '#64748b', '#475569', '#334155', '#94a3b8');
-                    });
-                    draw3DBox(b.x, 6.5, b.z, b.w, b.h - 6.5, b.d, 0, t.roof, t.wallMain, t.wallSide, b.neon);
-                    draw3DBox(b.x, b.h - 0.6, b.z, b.w + 1.0, 0.5, b.d + 1.0, 0, b.neon, b.neon, b.neon, null);
-                } else {
-                    // Massiver Baukörper mit Fensterband, Dachkante & Dachaufbau
-                    draw3DBox(b.x, 0, b.z, b.w, b.h, b.d, 0, t.roof, t.wallMain, t.wallSide, t.trim);
-                    draw3DBox(b.x, b.h * 0.45, b.z, b.w + 0.6, 0.55, b.d + 0.6, 0, b.neon, b.neon, b.neon, null);
-                    draw3DBox(b.x, b.h - 0.5, b.z, b.w + 1.2, 0.6, b.d + 1.2, 0, t.roof, t.trim, t.trim, b.neon);
-                    if (b.hasRooftopUnit) {
-                        draw3DBox(b.x - 6, b.h, b.z - 5, 8.5, 2.6, 7.5, 0, '#475569', '#334155', '#1e293b', '#94a3b8');
-                    }
-                }
+                drawDetailedHouse(item.data);
             } else if (item.type === 'glass') {
                 const g = item.data;
                 draw3DBox(g.x, 0.1, g.z, g.w, 6.2, g.d, 0, '#38bdf8', '#0284c7', '#0369a1', '#bae6fd');
             } else if (item.type === 'npcCar') {
                 const c = item.data;
-                drawRoadsterOrCar3D(c.x, 0, c.z, c.yaw, c.color, c.isCop ? '#38bdf8' : '#e2e8f0', '#0f172a', c.isCop, false, false, false);
+                drawSportsCar3D(c.x, 0, c.z, c.yaw, c.color, c.isCop ? '#38bdf8' : '#e2e8f0', '#0f172a', c.isCop, false, false, false, c.wrecked);
             } else if (item.type === 'ped') {
                 drawRealisticHuman3D(item.data);
             } else if (item.type === 'player') {
                 const spec = SPORTS_CARS[currentCarIndex];
                 const isTurbo = Boolean(keys['ShiftLeft'] || keys['ShiftRight']) && player.turboEnergy > 2;
                 const isFlying = Boolean(keys['KeyF']) && player.flightEnergy > 1;
-                drawRoadsterOrCar3D(player.x, player.y, player.z, player.yaw, spec, spec.accent, spec.roofGlass, false, isTurbo, isFlying, spec.isRoadster);
+                drawSportsCar3D(player.x, player.y, player.z, player.yaw, spec, spec.accent, spec.roofGlass, false, isTurbo, isFlying, spec.isRoadster, false);
             }
         }
 
@@ -1474,7 +1608,7 @@
             const dx = (c.x - player.x) / range * rRad;
             const dz = (c.z - player.z) / range * rRad;
             if (dx * dx + dz * dz < rRad * rRad) {
-                radarCtx.fillStyle = c.isCop ? '#ff1e42' : '#00f0ff';
+                radarCtx.fillStyle = c.wrecked ? '#64748b' : (c.isCop ? '#ff1e42' : '#00f0ff');
                 radarCtx.beginPath();
                 radarCtx.arc(rcx + dx, rcy + dz, c.isCop ? 3.5 : 2.3, 0, Math.PI * 2);
                 radarCtx.fill();
