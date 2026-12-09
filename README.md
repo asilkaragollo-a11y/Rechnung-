@@ -219,7 +219,7 @@
     </div>
 </div>
 
-<div id="toast">WAGEN SCHROTT! NÄCHSTER WAGEN</div>
+<div id="toast">AUF DACH GELANDET!</div>
 
 <div id="controls-hint">
     <span>WASD</span> Fahren &nbsp;|&nbsp;
@@ -405,14 +405,12 @@
 
     const sound = new SoundEngine();
 
-    // Große Stadt (-720 bis +720)
     const WORLD_HALF = 720;
     const roadCoords = [];
     const blockCoords = [];
     for (let c = -720; c <= 720; c += 80) roadCoords.push(c);
     for (let c = -680; c <= 680; c += 80) blockCoords.push(c);
 
-    // Realistischere Häuser-Stile (Wohnhaus, Büro-Turm, Loft, Showroom)
     const houseStyles = [
         { wall: '#c8b8a6', side: '#9e8d7b', roof: '#475569', trim: '#e2e8f0', winLit: '#fde68a', winDark: '#1e293b', accent: '#0ea5e9' },
         { wall: '#94a3b8', side: '#64748b', roof: '#334155', trim: '#cbd5e1', winLit: '#bae6fd', winDark: '#0f172a', accent: '#f97316' },
@@ -420,7 +418,6 @@
         { wall: '#6b7280', side: '#4b5563', roof: '#1f2937', trim: '#d1d5db', winLit: '#93c5fd', winDark: '#111827', accent: '#ec4899' }
     ];
 
-    // 4 krassere Sportwagen
     const SPORTS_CARS = [
         { name: 'VULCAN GT-R', color: '#dc2626', accent: '#f8fafc', roofGlass: '#0f172a', accel: 66, turnRate: 2.95, driftTurnRate: 3.85, isRoadster: false },
         { name: 'PHANTOM V12', color: '#0284c7', accent: '#38bdf8', roofGlass: '#090d1a', accel: 70, turnRate: 2.8, driftTurnRate: 3.7, isRoadster: true },
@@ -438,7 +435,7 @@
             const bx = blockCoords[ix];
             const bz = blockCoords[iz];
             const seed = Math.abs(Math.sin(bx * 12.9898 + bz * 78.233));
-            const h = 16 + seed * 18;
+            const h = 14 + seed * 14;
             const w = 44;
             const d = 44;
             const style = houseStyles[(ix * 5 + iz * 3) % houseStyles.length];
@@ -487,12 +484,14 @@
         }
     }
 
-    function getFloorHeightAt(x, z, currentY) {
+    // Dach-Höhe prüfen: nur wenn das Auto auf dem Dach steht oder von oben auf das Dach sinkt
+    function getFloorHeightAt(x, z, currentY, prevY) {
         let floorY = 0;
         for (let i = 0; i < buildings.length; i++) {
             const b = buildings[i];
-            if (x >= b.minX - 0.6 && x <= b.maxX + 0.6 && z >= b.minZ - 0.6 && z <= b.maxZ + 0.6) {
-                if (currentY >= b.h - 2.4) {
+            if (x >= b.minX - 1.2 && x <= b.maxX + 1.2 && z >= b.minZ - 1.2 && z <= b.maxZ + 1.2) {
+                const wasAboveOrOnRoof = (prevY !== undefined ? prevY : currentY) >= b.h - 0.8;
+                if (wasAboveOrOnRoof && currentY >= b.h - 2.5) {
                     if (b.h > floorY) floorY = b.h;
                 }
             }
@@ -504,6 +503,7 @@
     const player = {
         x: 0,
         y: 0,
+        prevY: 0,
         z: 0,
         vx: 0,
         vy: 0,
@@ -513,7 +513,8 @@
         hp: 100,
         turboEnergy: 100,
         flightEnergy: 100,
-        isClimbing: false
+        isClimbing: false,
+        wasOnRoof: false
     };
 
     const trafficCars = [];
@@ -539,10 +540,7 @@
             if (Math.hypot(x - player.x, z - player.z) < 34) x += 120;
 
             trafficCars.push({
-                x,
-                z,
-                vx: 0,
-                vz: 0,
+                x, z, vx: 0, vz: 0,
                 yaw: axis === 'x' ? (laneOffset >= 0 ? Math.PI / 2 : -Math.PI / 2) : (laneOffset >= 0 ? 0 : Math.PI),
                 speed: isCop ? 25 : 14 + (i % 5) * 2.5,
                 isCop,
@@ -688,6 +686,7 @@
         }
     }
 
+    // Strenge Wand- und Dach-Physik: kein Durchfliegen in Gebäude hinein, sauberes Landen auf Dächern
     function handlePlayerBuildingsAndWalls(dt, wantsClimb, isFlying) {
         player.x = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, player.x));
         player.z = Math.max(-WORLD_HALF, Math.min(WORLD_HALF, player.z));
@@ -702,34 +701,47 @@
             const distSq = dx * dx + dz * dz;
 
             if (distSq < player.radius * player.radius) {
-                if (player.y >= b.h - 3.8) {
+                // Wenn das Auto bereits auf dem Dach ist (oder von oben auf das Dach sinkt)
+                if (player.prevY >= b.h - 1.2 || player.y >= b.h - 0.6) {
                     player.y = Math.max(player.y, b.h);
-                    player.vy = Math.max(0, player.vy);
+                    if (player.vy < 0) player.vy = 0;
                     continue;
                 }
 
-                if ((wantsClimb || isFlying) && player.y < b.h + 1.0) {
+                // Wand hochfahren mit E
+                if (wantsClimb && player.y < b.h + 1.0) {
                     player.isClimbing = true;
-                    const climbSpeed = wantsClimb ? 14.0 : 10.0;
-                    player.y = Math.min(b.h + 0.3, player.y + climbSpeed * dt);
-                    player.vy = Math.max(player.vy, 2.5);
+                    player.y = Math.min(b.h + 0.4, player.y + 14.5 * dt);
+                    player.vy = Math.max(player.vy, 3.0);
                     const toCenterX = b.x - player.x;
                     const toCenterZ = b.z - player.z;
                     const len = Math.hypot(toCenterX, toCenterZ) || 1;
-                    player.x += (toCenterX / len) * 4.8 * dt;
-                    player.z += (toCenterZ / len) * 4.8 * dt;
+                    player.x += (toCenterX / len) * 4.5 * dt;
+                    player.z += (toCenterZ / len) * 4.5 * dt;
                 } else {
+                    // Wand blockiert zuverlässig – kein Hindurchfliegen in das Haus!
                     const impactSpeed = Math.hypot(player.vx, player.vz);
                     const dist = Math.sqrt(distSq) || 0.001;
+                    const nx = dx / dist;
+                    const nz = dz / dist;
                     const overlap = player.radius - dist;
-                    player.x += (dx / dist) * overlap;
-                    player.z += (dz / dist) * overlap;
-                    player.vx *= 0.62;
-                    player.vz *= 0.62;
-                    if (impactSpeed > 9 && playerHitCooldown <= 0) {
+
+                    player.x += nx * (overlap + 0.12);
+                    player.z += nz * (overlap + 0.12);
+
+                    // Geschwindigkeitskomponente in die Wand hinein stoppen/abprallen
+                    const vn = player.vx * nx + player.vz * nz;
+                    if (vn < 0) {
+                        player.vx -= vn * nx * 1.25;
+                        player.vz -= vn * nz * 1.25;
+                    }
+                    player.vx *= 0.72;
+                    player.vz *= 0.72;
+
+                    if (impactSpeed > 8 && playerHitCooldown <= 0) {
                         playerHitCooldown = 0.35;
                         sound.playCrash(impactSpeed > 22);
-                        damagePlayerCar(Math.min(28, impactSpeed * 0.75));
+                        damagePlayerCar(Math.min(25, impactSpeed * 0.7));
                     }
                 }
             }
@@ -787,6 +799,7 @@
     function resetGame() {
         player.x = 0;
         player.y = 0;
+        player.prevY = 0;
         player.z = 0;
         player.vx = 0;
         player.vy = 0;
@@ -796,6 +809,7 @@
         player.turboEnergy = 100;
         player.flightEnergy = 100;
         player.isClimbing = false;
+        player.wasOnRoof = false;
 
         wantedStars = 0;
         score = 0;
@@ -839,11 +853,11 @@
 
     resetGame();
 
-    // Saubere Look-At-Kamera: positioniert hinter dem Auto und blickt direkt auf das Auto
+    // Ruhige, stabile Kamera: folgt deinem Wagen ohne hektisches Mitzucken beim Lenken
     const cam = {
         x: 0,
-        y: 9,
-        z: -16,
+        y: 12,
+        z: -18,
         targetX: 0,
         targetY: 1,
         targetZ: 0
@@ -858,7 +872,6 @@
         const fwdY = fy / fLen;
         const fwdZ = fz / fLen;
 
-        // Welt-Up (0, 1, 0) kreuz Vorwärtsvektor -> Rechter Kameravektor
         let rightX = 0 * fwdZ - 1 * fwdY;
         let rightY = 1 * fwdX - 0 * fwdZ;
         let rightZ = 0 * fwdY - 0 * fwdX;
@@ -867,7 +880,6 @@
         rightY /= rLen;
         rightZ /= rLen;
 
-        // Echter Kameravektor nach oben (right x fwd)
         const upX = rightY * fwdZ - rightZ * fwdY;
         const upY = rightZ * fwdX - rightX * fwdZ;
         const upZ = rightX * fwdY - rightY * fwdX;
@@ -881,7 +893,7 @@
         const camZ = dx * fwdX + dy * fwdY + dz * fwdZ;
 
         if (camZ <= 1.2) return null;
-        const fov = Math.min(canvas.width, canvas.height) * 0.92;
+        const fov = Math.min(canvas.width, canvas.height) * 0.9;
         return {
             sx: canvas.width / 2 + (camX / camZ) * fov,
             sy: canvas.height / 2 - (camY / camZ) * fov,
@@ -933,7 +945,6 @@
         }
     }
 
-    // Detaillierte Häuser mit Sockel, Stockwerken, Fensterreihen & Dachaufbau
     function drawDetailedHouse(b) {
         const s = b.style;
         if (b.isGlass) {
@@ -943,7 +954,7 @@
                 [-b.w / 2 + ps / 2, -b.d / 2 + ps / 2],
                 [b.w / 2 - ps / 2, -b.d / 2 + ps / 2],
                 [-b.w / 2 + ps / 2, b.d / 2 - ps / 2],
-                [b.w / 2 - ps / 2, d = b.d / 2 - ps / 2]
+                [b.w / 2 - ps / 2, b.d / 2 - ps / 2]
             ].forEach(([ox, oz]) => {
                 draw3DBox(b.x + ox, 0, b.z + oz, ps, 6.5, ps, 0, '#64748b', '#475569', '#334155', '#94a3b8');
             });
@@ -952,12 +963,9 @@
             return;
         }
 
-        // Sockelgeschoss
         draw3DBox(b.x, 0, b.z, b.w + 0.6, 3.6, b.d + 0.6, 0, s.side, s.side, '#1e293b', s.trim);
-        // Hauptkörper
         draw3DBox(b.x, 3.6, b.z, b.w, b.h - 3.6, b.d, 0, s.roof, s.wall, s.side, s.trim);
 
-        // Fensterbänder pro Stockwerk
         for (let fl = 1; fl < b.floors; fl++) {
             const fy = 3.2 + fl * ((b.h - 5.0) / b.floors);
             for (let col = -1; col <= 1; col++) {
@@ -970,14 +978,13 @@
             }
         }
 
-        // Dachbrüstung & Dach-Technik
         draw3DBox(b.x, b.h - 0.5, b.z, b.w + 1.2, 0.7, b.d + 1.2, 0, s.roof, s.trim, s.trim, s.accent);
         draw3DBox(b.x - 7, b.h, b.z - 6, 8.0, 2.4, 7.0, 0, '#64748b', '#475569', '#334155', '#94a3b8');
         draw3DBox(b.x + 8, b.h, b.z + 7, 5.0, 1.5, 5.0, 0, '#475569', '#334155', '#1e293b', null);
     }
 
     function drawRealisticHuman3D(ped) {
-        const groundY = getFloorHeightAt(ped.x, ped.z, ped.y);
+        const groundY = getFloorHeightAt(ped.x, ped.z, ped.y, ped.y);
         draw3DBox(ped.x, groundY + 0.02, ped.z, 0.9, 0.02, 0.7, ped.yaw, '#0c1120', '#0c1120', '#0c1120', null);
 
         const swing = ped.aiState === 'HIT' ? 0.6 : Math.sin(ped.stepPhase) * 0.28;
@@ -1011,29 +1018,25 @@
         draw3DBox(hair.x, hair.y, hair.z, 0.38, 0.12, 0.38, ped.yaw, ped.hair, ped.hair, ped.hair, null);
     }
 
-    // Krassere Sportwagen mit Frontsplitter, Seitenschwellern, Radkästen, Diffusor & Heckflügel
-    function drawSportsCar3D(carX, carY, carZ, carYaw, specOrColor, accentCol, roofGlass, isPolice, isTurbo, isFlying, isRoadster, isWrecked) {
+    function drawSportsCar3D(carX, carY, carZ, carYaw, specOrColor, accentCol, roofGlass, isPolice, isTurbo, isFlying, isRoadster, isWrecked, groundYOverride) {
         const bodyCol = isWrecked ? '#3f3f46' : (typeof specOrColor === 'string' ? specOrColor : specOrColor.color);
-        const groundY = getFloorHeightAt(carX, carZ, carY);
+        const groundY = groundYOverride !== undefined ? groundYOverride : getFloorHeightAt(carX, carZ, carY, carY);
 
-        // Schatten
         draw3DBox(carX, groundY + 0.02, carZ, 2.75, 0.04, 5.4, carYaw, '#090d1a', '#090d1a', '#090d1a', null);
-        // Tiefer Frontsplitter & Seitenschweller
         draw3DBox(carX, carY + 0.12, carZ, 2.54, 0.14, 5.15, carYaw, '#18181b', '#18181b', '#09090b', accentCol);
-        // Hauptkarosserie
         draw3DBox(carX, carY + 0.36, carZ, 2.42, 0.52, 4.95, carYaw, bodyCol, bodyCol, '#0f172a', accentCol);
-        // 4 Räder / Radkästen
+
         const cos = Math.cos(carYaw), sin = Math.sin(carYaw);
         [[-1.22, 1.55], [1.22, 1.55], [-1.22, -1.55], [1.22, -1.55]].forEach(([wxOff, wzOff]) => {
             const wx = carX + wxOff * cos + wzOff * sin;
             const wz = carZ - wxOff * sin + wzOff * cos;
             draw3DBox(wx, carY + 0.12, wz, 0.34, 0.68, 0.88, carYaw, '#111827', '#1f2937', '#090d1a', '#64748b');
         });
-        // Kabine / Dach
+
         const cabX = carX - Math.sin(carYaw) * 0.12;
         const cabZ = carZ - Math.cos(carYaw) * 0.12;
         draw3DBox(cabX, carY + 0.86, cabZ, 1.82, isRoadster ? 0.38 : 0.5, 2.35, carYaw, roofGlass, '#0f172a', '#1e293b', '#bae6fd');
-        // Scheinwerfer & Heckleuchten
+
         const frontX = carX + Math.sin(carYaw) * 2.52;
         const frontZ = carZ + Math.cos(carYaw) * 2.52;
         draw3DBox(frontX, carY + 0.56, frontZ, 2.15, 0.13, 0.14, carYaw, '#ffffff', '#e0f2fe', '#e0f2fe', null);
@@ -1042,7 +1045,6 @@
         const rearZ = carZ - Math.cos(carYaw) * 2.52;
         draw3DBox(rearX, carY + 0.6, rearZ, 2.22, 0.15, 0.14, carYaw, '#ff1744', '#ff1744', '#ff1744', null);
 
-        // Sport-Heckflügel
         const wingX = carX - Math.sin(carYaw) * 2.18;
         const wingZ = carZ - Math.cos(carYaw) * 2.18;
         draw3DBox(wingX, carY + 1.06, wingZ, 2.56, 0.12, 0.54, carYaw, accentCol, bodyCol, bodyCol, null);
@@ -1071,6 +1073,7 @@
 
         simTime += dt;
         if (playerHitCooldown > 0) playerHitCooldown -= dt;
+        player.prevY = player.y;
 
         const carSpec = SPORTS_CARS[currentCarIndex];
         const forwardX = Math.sin(player.yaw);
@@ -1095,9 +1098,10 @@
         if (wantsFlight) {
             isFlying = true;
             player.flightEnergy = Math.max(0, player.flightEnergy - 34 * dt);
-            player.vy = Math.min(14, player.vy + 26 * dt);
+            player.vy = Math.min(13.5, player.vy + 25 * dt);
         } else {
-            const onGround = player.y <= getFloorHeightAt(player.x, player.z, player.y) + 0.08;
+            const floorBefore = getFloorHeightAt(player.x, player.z, player.y, player.prevY);
+            const onGround = player.y <= floorBefore + 0.08;
             if (onGround) {
                 player.flightEnergy = Math.min(100, player.flightEnergy + 22 * dt);
             } else {
@@ -1126,15 +1130,21 @@
 
         player.x += player.vx * dt;
         player.z += player.vz * dt;
-        player.y = Math.max(0, Math.min(36, player.y + player.vy * dt));
+        player.y = Math.max(0, Math.min(34, player.y + player.vy * dt));
 
         handlePlayerBuildingsAndWalls(dt, wantsClimb, isFlying);
 
-        const floorY = getFloorHeightAt(player.x, player.z, player.y);
+        const floorY = getFloorHeightAt(player.x, player.z, player.y, player.prevY);
         if (player.y <= floorY) {
             player.y = floorY;
             if (player.vy < 0) player.vy = 0;
         }
+
+        const onRoofNow = floorY > 0.5 && player.y <= floorY + 0.12;
+        if (onRoofNow && !player.wasOnRoof && player.prevY > floorY + 0.5) {
+            showToast('AUF DACH GELANDET!');
+        }
+        player.wasOnRoof = onRoofNow;
 
         checkGlassBreak(player);
 
@@ -1147,7 +1157,6 @@
             if (player.y > 2.5) score += 45 * dt;
         }
 
-        // Qualm bei angeschlagenem Wagen oder Drift/Turbo
         const isDrifting = player.y <= floorY + 0.1 && Math.abs(updatedForward) > 7 && (handbrake || Math.abs(newLateralSpeed) > 2.8);
         if (isDrifting || wantsTurbo || player.hp < 45) {
             smokeTimer -= dt;
@@ -1167,7 +1176,6 @@
 
         sound.updateContinuous(speedKmh, isDrifting, wantsTurbo, isFlying, false);
 
-        // NPC-Autos: Sterne gibt es NUR wenn DU gegen ein Auto knallst!
         let closestCopDist = Infinity;
         for (let i = 0; i < trafficCars.length; i++) {
             const npc = trafficCars[i];
@@ -1180,7 +1188,6 @@
             if (npc.isCop) closestCopDist = Math.min(closestCopDist, distToPlayer);
 
             if (npc.wrecked) {
-                // Kaputtes Auto rutscht langsam aus und qualmt
                 npc.x += npc.vx * dt;
                 npc.z += npc.vz * dt;
                 npc.vx *= Math.exp(-3.5 * dt);
@@ -1227,14 +1234,12 @@
             resolveNpcCircleColliders(npc, 0.55);
             checkGlassBreak(npc);
 
-            // Kollision Spieler <-> Gegner-Auto
             const colDist = player.radius + npc.radius;
             if (distToPlayer < colDist && player.y < 2.2) {
-                const nx = -dxToPlayer / distToPlayer; // Richtung vom Spieler zum NPC
+                const nx = -dxToPlayer / distToPlayer;
                 const nz = -dzToPlayer / distToPlayer;
                 const push = colDist - distToPlayer;
 
-                // Relativgeschwindigkeit Richtung NPC
                 const playerIntoNpc = player.vx * nx + player.vz * nz;
                 const npcIntoPlayer = npc.vx * (-nx) + npc.vz * (-nz);
                 const playerCausedHit = playerIntoNpc > npcIntoPlayer + 2.5 || speedMps > 7;
@@ -1244,7 +1249,6 @@
                 npc.x += nx * push * 0.75;
                 npc.z += nz * push * 0.75;
 
-                // Gegner rutscht spürbar weg und dreht sich leicht
                 const slideForce = Math.max(12, playerIntoNpc * 1.15);
                 npc.vx = nx * slideForce + (Math.random() - 0.5) * 6;
                 npc.vz = nz * slideForce + (Math.random() - 0.5) * 6;
@@ -1264,7 +1268,6 @@
                         showToast('GEGNER-WAGEN ZERSTÖRT! +350');
                     }
 
-                    // Nur wenn DU der Angreifer/Aufpraller warst, bekommst du Sterne!
                     if (playerCausedHit && !npc.wrecked) {
                         wantedStars = Math.min(5, wantedStars + 1);
                         showToast('AUTO GERAMMT! ★');
@@ -1276,7 +1279,6 @@
             }
         }
 
-        // Passanten-NPCs
         for (let i = 0; i < pedestrians.length; i++) {
             const ped = pedestrians[i];
             if (ped.aiState === 'HIT') {
@@ -1359,7 +1361,6 @@
             }
         }
 
-        // Fahndungsabbau & Busted
         if (wantedStars > 0) {
             if (closestCopDist > 130 || player.y > 8) {
                 escapeTimer += dt;
@@ -1406,24 +1407,22 @@
             if (sh.age >= sh.maxAge) glassShards.splice(i, 1);
         }
 
-        // Kamera direkt hinter dem Wagen und auf den Wagen gerichtet
-        const camDist = (wantsTurbo || isFlying) ? 18.5 : 16.0;
-        const targetCamX = player.x - Math.sin(player.yaw) * camDist;
-        const targetCamZ = player.z - Math.cos(player.yaw) * camDist;
-        const targetCamY = player.y + ((wantsTurbo || isFlying) ? 8.2 : 6.8);
+        // Ruhige Kamera: folgt dem Auto weich, dreht aber NICHT hektisch mit jeder Lenkbewegung mit
+        const targetCamX = player.x;
+        const targetCamZ = player.z - 17.5;
+        const targetCamY = player.y + 11.5;
 
-        cam.x += (targetCamX - cam.x) * Math.min(1, 10 * dt);
-        cam.z += (targetCamZ - cam.z) * Math.min(1, 10 * dt);
-        cam.y += (targetCamY - cam.y) * Math.min(1, 9 * dt);
+        cam.x += (targetCamX - cam.x) * Math.min(1, 5.5 * dt);
+        cam.z += (targetCamZ - cam.z) * Math.min(1, 5.5 * dt);
+        cam.y += (targetCamY - cam.y) * Math.min(1, 6.5 * dt);
 
-        cam.targetX = player.x + Math.sin(player.yaw) * 4.5;
-        cam.targetY = player.y + 1.2;
-        cam.targetZ = player.z + Math.cos(player.yaw) * 4.5;
+        cam.targetX += (player.x - cam.targetX) * Math.min(1, 7.0 * dt);
+        cam.targetY += ((player.y + 1.0) - cam.targetY) * Math.min(1, 7.0 * dt);
+        cam.targetZ += ((player.z + 2.5) - cam.targetZ) * Math.min(1, 7.0 * dt);
 
-        // HUD aktualisieren
         document.getElementById('hud-speed').textContent = Math.round(speedKmh);
         document.getElementById('hud-alt').textContent = player.y.toFixed(1) + ' m';
-        document.getElementById('hud-roof').textContent = floorY > 0.5 ? 'JA' : 'NEIN';
+        document.getElementById('hud-roof').textContent = onRoofNow ? 'JA' : 'NEIN';
         document.getElementById('hud-score').textContent = Math.floor(score);
         document.getElementById('hud-wrecks').textContent = wrecksCount;
         document.getElementById('hud-glass').textContent = glassBrokenCount;
@@ -1444,6 +1443,7 @@
 
         const statusEl = document.getElementById('hud-status');
         if (isFlying) statusEl.innerHTML = 'STATUS: <strong style="color:#ffffff">RAKETENFLUG!</strong>';
+        else if (onRoofNow) statusEl.innerHTML = 'STATUS: <strong style="color:#ffd166">AUF DACH</strong>';
         else if (player.isClimbing) statusEl.innerHTML = 'STATUS: <strong style="color:#00ffaa">WAND-CLIMB</strong>';
         else if (wantsTurbo) statusEl.innerHTML = 'STATUS: <strong style="color:#00f0ff">NITRO BOOST!</strong>';
         else if (wantedStars > 0) statusEl.innerHTML = 'STATUS: <strong style="color:#ff2a85">GEFAHNDET</strong>';
@@ -1536,14 +1536,15 @@
                 draw3DBox(g.x, 0.1, g.z, g.w, 6.2, g.d, 0, '#38bdf8', '#0284c7', '#0369a1', '#bae6fd');
             } else if (item.type === 'npcCar') {
                 const c = item.data;
-                drawSportsCar3D(c.x, 0, c.z, c.yaw, c.color, c.isCop ? '#38bdf8' : '#e2e8f0', '#0f172a', c.isCop, false, false, false, c.wrecked);
+                drawSportsCar3D(c.x, 0, c.z, c.yaw, c.color, c.isCop ? '#38bdf8' : '#e2e8f0', '#0f172a', c.isCop, false, false, false, c.wrecked, 0);
             } else if (item.type === 'ped') {
                 drawRealisticHuman3D(item.data);
             } else if (item.type === 'player') {
                 const spec = SPORTS_CARS[currentCarIndex];
                 const isTurbo = Boolean(keys['ShiftLeft'] || keys['ShiftRight']) && player.turboEnergy > 2;
                 const isFlying = Boolean(keys['KeyF']) && player.flightEnergy > 1;
-                drawSportsCar3D(player.x, player.y, player.z, player.yaw, spec, spec.accent, spec.roofGlass, false, isTurbo, isFlying, spec.isRoadster, false);
+                const roofUnder = getFloorHeightAt(player.x, player.z, player.y, player.prevY);
+                drawSportsCar3D(player.x, player.y, player.z, player.yaw, spec, spec.accent, spec.roofGlass, false, isTurbo, isFlying, spec.isRoadster, false, roofUnder);
             }
         }
 
