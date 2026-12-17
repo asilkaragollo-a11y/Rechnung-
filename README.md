@@ -12,7 +12,7 @@
       --orange: #f59e0b;
       --text: #94a3b8;
       --bright: #e2e8f0;
-      --panel-border: rgba(56, 189, 248, 0.18);
+      --panel-border: rgba(56, 189, 248, 0.22);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Courier New", Courier, monospace; }
@@ -20,16 +20,15 @@
     body {
       min-height: 100vh;
       background-color: var(--bg);
-      background-image: 
-        radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.08) 0%, transparent 60%),
-        radial-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px);
+      background-image:
+        radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.09) 0%, transparent 60%),
+        radial-gradient(rgba(56, 189, 248, 0.13) 1px, transparent 1px);
       background-size: 100% 100%, 26px 26px;
       color: var(--text);
       overflow: hidden;
       user-select: none;
     }
 
-    /* Top Strip */
     .top-bar {
       position: fixed;
       top: 14px; left: 24px; right: 24px;
@@ -45,146 +44,140 @@
       padding: 2px 7px; border-radius: 3px;
       color: var(--cyan); font-weight: bold;
     }
-    .badge.active { background: rgba(56, 189, 248, 0.15); }
+    .badge.active { background: rgba(56, 189, 248, 0.16); }
 
-    .clock-box { text-align: right; font-size: 1.1rem; font-weight: bold; color: var(--bright); letter-spacing: 0.05em; }
+    .clock-box { text-align: right; font-size: 1.05rem; font-weight: bold; color: var(--bright); }
     .sys-ready {
       display: inline-block; font-size: 0.65rem; border: 1px solid var(--orange);
       color: var(--orange); padding: 2px 6px; margin-left: 8px; font-weight: bold;
     }
 
-    /* Layout Columns */
     .hud-container {
       position: fixed; inset: 0;
-      display: grid; grid-template-columns: 280px 1fr 280px;
-      padding: 74px 24px 70px 24px;
+      display: grid; grid-template-columns: 270px 1fr 270px;
+      padding: 74px 24px 86px 24px;
       pointer-events: none;
       z-index: 10;
     }
+    @media (max-width: 900px) {
+      .hud-container { grid-template-columns: 1fr; padding: 110px 14px 110px 14px; }
+      .col-left, .col-right { display: none; }
+    }
+
     .col-left, .col-right {
       display: flex; flex-direction: column; gap: 14px; pointer-events: auto;
     }
 
     .widget {
-      background: rgba(4, 8, 15, 0.65);
+      background: rgba(4, 8, 15, 0.72);
       border-left: 2px solid var(--cyan);
       padding: 10px; font-size: 0.68rem;
     }
     .widget-title {
       font-size: 0.72rem; font-weight: bold; color: var(--bright);
-      letter-spacing: 0.1em; margin-bottom: 8px; border-bottom: 1px solid var(--panel-border);
-      padding-bottom: 3px; display: flex; justify-content: space-between;
+      letter-spacing: 0.1em; margin-bottom: 8px;
+      border-bottom: 1px solid var(--panel-border); padding-bottom: 3px;
     }
 
-    /* Left Vitals & Logs */
     .vitals-grid { display: flex; flex-direction: column; gap: 4px; }
     .vital-item { display: flex; justify-content: space-between; }
     .vital-val { color: var(--cyan); }
 
     .log-box {
-      flex: 1; overflow-y: hidden;
-      font-size: 0.6rem; line-height: 1.35;
-      color: var(--cyan); opacity: 0.85;
+      flex: 1; overflow-y: auto; max-height: 220px;
+      font-size: 0.62rem; line-height: 1.4; color: var(--cyan);
     }
-    .log-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .log-line { margin-bottom: 4px; word-break: break-word; }
 
-    /* Right Telemetry & Radar */
     .radar-widget { display: flex; flex-direction: column; align-items: center; padding: 6px; }
     .radar-canvas { width: 100px; height: 100px; }
 
-    .telemetry-box {
-      flex: 1; overflow-y: hidden; font-size: 0.58rem; line-height: 1.4; color: #7892b0;
-    }
-
-    /* Central Interactive Sphere Stage */
     .center-stage {
       position: fixed; inset: 0;
       display: flex; align-items: center; justify-content: center;
       z-index: 5; pointer-events: auto;
     }
-    #canvas3d {
-      width: 100vw; height: 100vh; display: block;
-      cursor: grab;
-    }
+    #canvas3d { width: 100vw; height: 100vh; display: block; cursor: grab; }
     #canvas3d:active { cursor: grabbing; }
 
-    /* Bottom Voice Link Control */
     .bottom-dock {
-      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-      width: min(640px, calc(100vw - 32px));
-      background: rgba(5, 11, 21, 0.85);
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      width: min(720px, calc(100vw - 24px));
+      background: rgba(5, 11, 21, 0.9);
       border: 1px solid var(--cyan);
-      padding: 8px 14px; border-radius: 4px;
-      display: flex; justify-content: space-between; align-items: center;
-      z-index: 30; font-size: 0.7rem;
+      padding: 8px 12px; border-radius: 4px;
+      display: flex; flex-direction: column; gap: 8px;
+      z-index: 30; font-size: 0.72rem;
     }
-    .voice-status-text { color: var(--cyan); font-weight: bold; letter-spacing: 0.05em; }
+    .dock-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .voice-status-text { color: var(--cyan); font-weight: bold; flex: 1; min-width: 180px; }
+
     .ctrl-btn {
       background: rgba(56, 189, 248, 0.15);
       border: 1px solid var(--cyan);
       color: var(--cyan); font-weight: bold;
-      padding: 5px 12px; border-radius: 2px;
+      padding: 5px 10px; border-radius: 2px;
       cursor: pointer; font-size: 0.68rem;
-      transition: all 0.2s ease;
     }
-    .ctrl-btn:hover { background: rgba(56, 189, 248, 0.35); box-shadow: 0 0 10px var(--cyan); }
+    .ctrl-btn:hover { background: rgba(56, 189, 248, 0.32); }
 
-    /* API Button */
+    .cmd-row { display: flex; gap: 6px; }
+    .cmd-row input {
+      flex: 1; background: #03070e; border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--bright); padding: 6px 8px; font-size: 0.72rem; outline: none;
+    }
+
     .api-btn {
       position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-      z-index: 35; background: rgba(4, 8, 15, 0.85); border: 1px solid var(--orange);
+      z-index: 35; background: rgba(4, 8, 15, 0.9); border: 1px solid var(--orange);
       color: var(--orange); padding: 4px 10px; font-size: 0.65rem; font-weight: bold;
       cursor: pointer; border-radius: 2px;
     }
 
-    /* Modal */
     .modal-bg {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.8);
-      display: none; align-items: center; justify-content: center; z-index: 50;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 14px;
     }
     .modal-bg.open { display: flex; }
     .modal {
       background: #060c16; border: 1px solid var(--cyan);
-      padding: 16px; width: 340px; border-radius: 4px;
-      display: flex; flex-direction: column; gap: 10px;
+      padding: 16px; width: min(380px, 100%); border-radius: 4px;
+      display: flex; flex-direction: column; gap: 8px;
     }
     .modal label { font-size: 0.65rem; color: var(--cyan); }
     .modal input, .modal select {
-      background: #03060b; border: 1px solid rgba(56, 189, 248, 0.3);
-      color: var(--bright); padding: 6px; font-size: 0.75rem; outline: none;
+      background: #03060b; border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--bright); padding: 6px; font-size: 0.74rem; outline: none;
     }
   </style>
 </head>
 <body>
 
-  <button class="api-btn" onclick="openSettings()">[ SETTINGS // API KEYS ]</button>
+  <button class="api-btn" onclick="openSettings()">[ API &amp; STIMME ]</button>
 
   <header class="top-bar">
     <div class="brand-box">
       JARVIS // VOICE LINK
       <div class="status-row">
         <span class="badge active">ONLINE</span>
-        <span class="badge active">ONLINE 1</span>
-        <span class="badge">[ STANDBY ]</span>
+        <span class="badge active" id="ttsBadge">VOICE: READY</span>
+        <span class="badge" id="micBadge">[ STANDBY ]</span>
       </div>
     </div>
     <div class="clock-box">
-      <span id="clockTime">17:12:29.61</span>
+      <span id="clockTime">00:00:00.00</span>
       <span class="sys-ready">[ SYS READY ]</span>
     </div>
   </header>
 
   <main class="hud-container">
-    <!-- Left Column -->
     <div class="col-left">
       <div class="widget">
         <div class="widget-title">SYSTEM VITALS</div>
         <div class="vitals-grid">
           <div class="vital-item"><span>CPU</span><span class="vital-val" id="cpuVal">89.5%</span></div>
           <div class="vital-item"><span>RAM</span><span class="vital-val">89.8%</span></div>
-          <div class="vital-item"><span>NETWORK</span><span class="vital-val">68.0Mz</span></div>
-          <div class="vital-item"><span>FREQUENCY</span><span class="vital-val">10 Hz</span></div>
-          <div class="vital-item"><span>TEMP</span><span class="vital-val">16.3°C</span></div>
+          <div class="vital-item"><span>STANDORT</span><span class="vital-val">GIESSEN</span></div>
           <div class="vital-item"><span>LATENCY</span><span class="vital-val">0.8ms</span></div>
         </div>
       </div>
@@ -195,12 +188,10 @@
       </div>
     </div>
 
-    <!-- Center Stage -->
     <div class="center-stage">
       <canvas id="canvas3d"></canvas>
     </div>
 
-    <!-- Right Column -->
     <div class="col-right">
       <div class="widget radar-widget">
         <div class="widget-title" style="width: 100%;">DIAGNOSTICS</div>
@@ -208,28 +199,42 @@
       </div>
 
       <div class="widget" style="flex: 1; display: flex; flex-direction: column;">
-        <div class="widget-title">AUDIO LINK / TELEMETRY</div>
-        <div class="telemetry-box" id="telemetryBox"></div>
+        <div class="widget-title">KALENDER &amp; POSTFACH</div>
+        <div class="log-box" id="inboxSummary"></div>
       </div>
     </div>
   </main>
 
   <footer class="bottom-dock">
-    <span class="voice-status-text" id="voiceStatus">★ VOICE LINK - STANDBY - Press Start and speak. Voice continues conversation.</span>
-    <button class="ctrl-btn" onclick="toggleSpeech()">▶ START</button>
+    <div class="dock-top">
+      <span class="voice-status-text" id="voiceStatus">Bereit – klicke „Stimme testen“ oder „Mikrofon“ und sprich mit Jarvis.</span>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="ctrl-btn" onclick="testVoice()">🔊 Stimme testen</button>
+        <button class="ctrl-btn" onclick="toggleMic()">🎤 Mikrofon</button>
+      </div>
+    </div>
+    <form class="cmd-row" onsubmit="onSubmit(event)">
+      <input type="text" id="cmdInput" placeholder="z. B. Checke meine E-Mails und meinen Kalender..." autocomplete="off" />
+      <button type="submit" class="ctrl-btn">Senden</button>
+    </form>
   </footer>
 
   <!-- Settings Modal -->
   <div class="modal-bg" id="settingsModal">
     <div class="modal">
-      <div style="color:var(--cyan); font-weight:bold; font-size:0.8rem; border-bottom:1px solid var(--cyan); padding-bottom:4px;">SETTINGS</div>
-      <label>LLM API-Key (Groq / Gemini)</label>
-      <input type="password" id="llmKey" placeholder="API Key..." />
-      <label>Fish Audio API-Key</label>
+      <div style="color:var(--cyan); font-weight:bold; font-size:0.8rem; border-bottom:1px solid var(--cyan); padding-bottom:4px;">KI &amp; STIMME</div>
+      <label>KI-Anbieter</label>
+      <select id="provider">
+        <option value="groq">Groq (Free Tier)</option>
+        <option value="gemini">Google Gemini (Free Tier)</option>
+      </select>
+      <label>KI API-Key</label>
+      <input type="password" id="llmKey" placeholder="gsk_... oder AIza..." />
+      <label>Fish Audio API-Key (optional)</label>
       <input type="password" id="fishKey" placeholder="Fish Audio Key..." />
-      <label>Voice-ID (optional)</label>
+      <label>Fish Audio Voice-ID (optional)</label>
       <input type="text" id="fishVoiceId" placeholder="reference_id..." />
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
         <button class="ctrl-btn" onclick="closeSettings()">Abbrechen</button>
         <button class="ctrl-btn" onclick="saveSettings()">Speichern</button>
       </div>
@@ -237,229 +242,333 @@
   </div>
 
   <script>
-    const CFG_KEY = "jarvis_video_cfg";
-    let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{"llmKey":"","fishKey":"","fishVoiceId":""}');
+    const CFG_KEY = "jarvis_link_cfg_v1";
+    const EVT_KEY = "jarvis_link_ev_v1";
+    const MAIL_KEY = "jarvis_link_mail_v1";
 
-    // Particle Sphere Logic
+    let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{"provider":"groq","llmKey":"","fishKey":"","fishVoiceId":""}');
+    let events = JSON.parse(localStorage.getItem(EVT_KEY) || '[{"time":"17:00","title":"Training"},{"time":"20:30","title":"System Check"}]');
+    let emails = JSON.parse(localStorage.getItem(MAIL_KEY) || '[{"from":"Klinik-Leitung","subject":"Schichtplan & Raumplan","unread":true},{"from":"Cloud-Ops","subject":"API-Quota Bericht","unread":true}]');
+
+    let isSpeaking = false;
+    let speechPhase = 0;
+
+    function renderSideSummary() {
+      const box = document.getElementById("inboxSummary");
+      const evHtml = events.map(e => `<div>• [KAL] ${escapeHtml(e.time)} – ${escapeHtml(e.title)}</div>`).join("");
+      const mailHtml = emails.map(m => `<div>• [MAIL] ${escapeHtml(m.from)}: ${escapeHtml(m.subject)}</div>`).join("");
+      box.innerHTML = `<div style="color:var(--bright); margin-bottom:4px;">TERMINE (${events.length}):</div>${evHtml || "<div>Keine</div>"}<div style="color:var(--bright); margin:6px 0 4px;">E-MAILS (${emails.length}):</div>${mailHtml || "<div>Keine</div>"}`;
+    }
+    renderSideSummary();
+
+    function addLog(text) {
+      const box = document.getElementById("logBox");
+      const div = document.createElement("div");
+      div.className = "log-line";
+      div.textContent = `${new Date().toLocaleTimeString("de-DE")} ${text}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+    addLog("JARVIS VOICE LINK INITIALIZED");
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    // 3D Particle Sphere (beweglich + öffnet/pulsiert beim Sprechen)
     const canvas = document.getElementById("canvas3d");
     const ctx = canvas.getContext("2d");
-
-    let particles = [];
-    const particleCount = 1250;
-    const sphereRadius = 135;
-
-    let rotX = 0.5, rotY = 0.5;
-    let isDragging = false;
-    let prevMouseX = 0, prevMouseY = 0;
-    let volumeScale = 1.0;
-
-    // Audio Analysis
-    let audioContext, analyser, dataArray;
-    let microphoneStream;
-
-    function resizeCanvas() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    }
-    window.addEventListener("resize", resizeCanvas);
-    resizeCanvas();
-
-    // Initialize 3D particles on sphere
-    for (let i = 0; i < particleCount; i++) {
-      const u = Math.random();
-      const v = Math.random();
-      const theta = u * 2.0 * Math.PI;
-      const phi = Math.acos(2.0 * v - 1.0);
+    let rotX = 0.45, rotY = 0.45, isDragging = false, prevX = 0, prevY = 0;
+    const particles = [];
+    for (let i = 0; i < 1100; i++) {
+      const u = Math.random(), v = Math.random();
+      const theta = u * Math.PI * 2;
+      const phi = Math.acos(2 * v - 1);
       particles.push({
         x: Math.sin(phi) * Math.cos(theta),
         y: Math.sin(phi) * Math.sin(theta),
         z: Math.cos(phi),
-        brightness: 0.3 + Math.random() * 0.7,
-        size: 0.6 + Math.random() * 1.4
+        phase: Math.random() * Math.PI * 2,
+        size: 0.7 + Math.random() * 1.3
       });
     }
 
-    // Interaction (Drag & Rotate Kugel)
-    canvas.addEventListener("mousedown", (e) => {
-      isDragging = true;
-      prevMouseX = e.clientX;
-      prevMouseY = e.clientY;
-    });
-    canvas.addEventListener("mousemove", (e) => {
-      if (!isDragging) return;
-      const dx = e.clientX - prevMouseX;
-      const dy = e.clientY - prevMouseY;
-      rotY += dx * 0.005;
-      rotX += dy * 0.005;
-      prevMouseX = e.clientX;
-      prevMouseY = e.clientY;
-    });
-    window.addEventListener("mouseup", () => { isDragging = false; });
+    function resize3d() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener("resize", resize3d);
+    resize3d();
 
-    // Touch support for iPad
-    canvas.addEventListener("touchstart", (e) => {
-      isDragging = true;
-      prevMouseX = e.touches[0].clientX;
-      prevMouseY = e.touches[0].clientY;
-    });
-    canvas.addEventListener("touchmove", (e) => {
+    canvas.addEventListener("pointerdown", e => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
+    window.addEventListener("pointermove", e => {
       if (!isDragging) return;
-      const dx = e.touches[0].clientX - prevMouseX;
-      const dy = e.touches[0].clientY - prevMouseY;
-      rotY += dx * 0.005;
-      rotX += dy * 0.005;
-      prevMouseX = e.touches[0].clientX;
-      prevMouseY = e.touches[0].clientY;
+      rotY += (e.clientX - prevX) * 0.006;
+      rotX += (e.clientY - prevY) * 0.006;
+      prevX = e.clientX; prevY = e.clientY;
     });
-    window.addEventListener("touchend", () => { isDragging = false; });
+    window.addEventListener("pointerup", () => { isDragging = false; });
 
-    // Render loop
-    function animate() {
+    function drawSphere() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const cx = canvas.width / 2, cy = canvas.height / 2;
 
-      const cx = canvas.width / 2;
-      const cy = canvas.height / 2;
+      if (isSpeaking) speechPhase += 0.28;
+      // Kugel "öffnet" und weitet sich aus, wenn Jarvis spricht
+      const voiceOpen = isSpeaking ? (0.18 + Math.abs(Math.sin(speechPhase)) * 0.42 + Math.abs(Math.cos(speechPhase * 1.7)) * 0.18) : (Math.sin(Date.now() * 0.002) * 0.02);
+      const baseR = Math.min(canvas.width, canvas.height) * 0.21 * (1 + voiceOpen * 0.35);
 
-      // Audio analysis for pulsing
-      if (analyser) {
-        analyser.getByteFrequencyData(dataArray);
-        let sum = 0;
-        for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
-        const average = sum / dataArray.length;
-        // Kugel "öffnet sich" / bläht sich auf bei Lautstärke
-        volumeScale = 1.0 + (average / 128.0) * 0.55;
-      } else {
-        volumeScale = 1.0 + Math.sin(Date.now() * 0.002) * 0.02;
-      }
+      ctx.strokeStyle = isSpeaking ? "rgba(56, 232, 255, 0.55)" : "rgba(56, 189, 248, 0.24)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(cx, cy, baseR * 1.35, 0, Math.PI * 2); ctx.stroke();
 
-      // Outer HUD rings around sphere
-      const currentRadius = sphereRadius * volumeScale;
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(cx, cy, currentRadius * 1.45, 0, Math.PI * 2); ctx.stroke();
-
-      ctx.strokeStyle = "rgba(245, 158, 11, 0.45)";
-      ctx.setLineDash([8, 14]);
-      ctx.beginPath(); ctx.arc(cx, cy, currentRadius * 1.35, Date.now() * 0.0004, Date.now() * 0.0004 + Math.PI * 1.2); ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Draw particle constellation
       const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
       const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
 
       particles.forEach(p => {
-        // 3D rotation
-        let x1 = p.x * cosY - p.z * sinY;
-        let z1 = p.x * sinY + p.z * cosY;
-        let y1 = p.y * cosX - z1 * sinX;
-        let z2 = p.y * sinX + z1 * cosX;
+        // Partikel driften beim Sprechen radial nach außen ("öffnet sich")
+        const radialSpread = 1 + voiceOpen * (0.25 + 0.25 * Math.sin(speechPhase + p.phase));
+        let px3 = p.x * radialSpread;
+        let py3 = p.y * radialSpread;
+        let pz3 = p.z * radialSpread;
 
-        // Perspective projection
-        const scale = 320 / (320 + z2);
-        const r = currentRadius * scale;
-        const px = cx + x1 * r;
-        const py = cy + y1 * r;
+        let x1 = px3 * cosY - pz3 * sinY;
+        let z1 = px3 * sinY + pz3 * cosY;
+        let y1 = py3 * cosX - z1 * sinX;
+        let z2 = py3 * sinX + z1 * cosX;
 
-        const alpha = Math.max(0.1, (z2 + 1.2) / 2.4) * p.brightness;
-        ctx.fillStyle = `rgba(56, 232, 255, ${alpha})`;
+        const persp = 360 / (360 + z2 * baseR);
+        const sx = cx + x1 * baseR * persp;
+        const sy = cy + y1 * baseR * persp;
+        const alpha = Math.max(0.15, (z2 + 1.3) / 2.4);
+
+        ctx.fillStyle = isSpeaking ? `rgba(56, 232, 255, ${alpha})` : `rgba(56, 189, 248, ${alpha * 0.85})`;
         ctx.beginPath();
-        ctx.arc(px, py, p.size * scale, 0, Math.PI * 2);
+        ctx.arc(sx, sy, p.size * persp, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      // Slowly auto-rotate if not dragging
-      if (!isDragging) {
-        rotY += 0.0018;
-      }
-
-      requestAnimationFrame(animate);
+      if (!isDragging) rotY += isSpeaking ? 0.014 : 0.0025;
+      requestAnimationFrame(drawSphere);
     }
-    animate();
+    drawSphere();
 
-    // Radar & Clock & Logs
+    // Radar
     const rCanvas = document.getElementById("radarCanvas");
     const rCtx = rCanvas.getContext("2d");
     function drawRadar() {
       rCtx.clearRect(0, 0, 100, 100);
-      rCtx.strokeStyle = "rgba(56, 189, 248, 0.3)";
-      rCtx.beginPath(); rCtx.arc(50, 50, 44, 0, Math.PI * 2); rCtx.stroke();
-      rCtx.beginPath(); rCtx.arc(50, 50, 24, 0, Math.PI * 2); rCtx.stroke();
-      // Sweep
-      rCtx.strokeStyle = "rgba(56, 189, 248, 0.7)";
-      rCtx.beginPath();
-      rCtx.moveTo(50, 50);
-      const angle = (Date.now() * 0.003) % (Math.PI * 2);
-      rCtx.lineTo(50 + Math.cos(angle) * 44, 50 + Math.sin(angle) * 44);
-      rCtx.stroke();
+      rCtx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      rCtx.beginPath(); rCtx.arc(50, 50, 42, 0, Math.PI * 2); rCtx.stroke();
+      rCtx.beginPath(); rCtx.arc(50, 50, 22, 0, Math.PI * 2); rCtx.stroke();
+      const ang = Date.now() * 0.003;
+      rCtx.strokeStyle = "#38e8ff";
+      rCtx.beginPath(); rCtx.moveTo(50, 50); rCtx.lineTo(50 + Math.cos(ang) * 42, 50 + Math.sin(ang) * 42); rCtx.stroke();
       requestAnimationFrame(drawRadar);
     }
     drawRadar();
 
-    function updateClock() {
-      const now = new Date();
-      const ms = String(now.getMilliseconds()).padStart(3, "0").slice(0, 2);
-      document.getElementById("clockTime").textContent = 
-        now.toLocaleTimeString("de-DE") + "." + ms;
-      document.getElementById("cpuVal").textContent = (85 + Math.random() * 8).toFixed(1) + "%";
-    }
-    setInterval(updateClock, 30);
-
-    // Simulated terminal logs
-    const logBox = document.getElementById("logBox");
-    const logPool = [
-      "07:27:21.55 SYSTEM_THREAD_INIT: 0x00A38B",
-      "07:27:21.72 CORE_AUDIO_LINK: CONNECTED",
-      "07:27:21.90 ANALYSER_STREAM: ACTIVE",
-      "07:27:22.04 PROTOCOL_STANDBY: STABLE",
-      "07:27:22.18 VOICE_SYNTH_READY: 100%",
-      "07:27:22.35 MEM_ALLOC: 1.049 GB / 1.100 GB",
-      "07:27:22.50 JARVIS_PROTOCOL: LISTENING"
-    ];
-    logBox.innerHTML = logPool.map(l => `<div class="log-line">${l}</div>`).join("");
+    // Clock
     setInterval(() => {
-      const timeStr = new Date().toLocaleTimeString("de-DE") + "." + String(Math.floor(Math.random() * 99)).padStart(2, "0");
-      const lines = [
-        `${timeStr} DATA_STREAM_SYNC: OK`,
-        `${timeStr} VOICE_LINK: STANDBY`,
-        `${timeStr} THREAD_PROCESS: IDLE`,
-        `${timeStr} TELEMETRY_PING: 0.8ms`
-      ];
-      const p = document.createElement("div");
-      p.className = "log-line";
-      p.textContent = lines[Math.floor(Math.random() * lines.length)];
-      logBox.appendChild(p);
-      if (logBox.children.length > 24) logBox.removeChild(logBox.firstChild);
-    }, 1800);
+      const n = new Date();
+      const cs = String(Math.floor(n.getMilliseconds() / 10)).padStart(2, "0");
+      document.getElementById("clockTime").textContent = `${n.toLocaleTimeString("de-DE")}.${cs}`;
+    }, 50);
 
-    // Audio Activation
-    async function toggleSpeech() {
-      if (!audioContext) {
-        audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        analyser = audioContext.createAnalyser();
-        analyser.fftSize = 64;
-        dataArray = new Uint8Array(analyser.frequencyBinCount);
-
-        try {
-          microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          const source = audioContext.createMediaStreamSource(microphoneStream);
-          source.connect(analyser);
-          document.getElementById("voiceStatus").textContent = "★ VOICE LINK - ACTIVE - Spreche jetzt mit Jarvis...";
-        } catch {
-          document.getElementById("voiceStatus").textContent = "★ VOICE LINK - STANDBY (Mikrofon blockiert)";
-        }
+    // Sprachausgabe (Fish Audio + zuverlässiger Browser-Fallback)
+    function speakBrowser(text) {
+      if (!("speechSynthesis" in window)) {
+        isSpeaking = false;
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "de-DE";
+        u.rate = 1.02;
+        const deVoices = window.speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith("de"));
+        if (deVoices.length) u.voice = deVoices[0];
+        u.onstart = () => { isSpeaking = true; document.getElementById("ttsBadge").textContent = "VOICE: SPEAKING"; };
+        u.onend = () => { isSpeaking = false; document.getElementById("ttsBadge").textContent = "VOICE: READY"; };
+        u.onerror = () => { isSpeaking = false; document.getElementById("ttsBadge").textContent = "VOICE: READY"; };
+        window.speechSynthesis.speak(u);
+      } catch {
+        isSpeaking = false;
       }
     }
 
-    function openSettings() { document.getElementById("settingsModal").classList.add("open"); }
+    async function speakOut(text) {
+      isSpeaking = true;
+      document.getElementById("ttsBadge").textContent = "VOICE: SPEAKING";
+
+      if (cfg.fishKey) {
+        try {
+          const payload = { text, format: "mp3" };
+          if (cfg.fishVoiceId) payload.reference_id = cfg.fishVoiceId;
+          const res = await fetch("https://api.fish.audio/v1/tts", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${cfg.fishKey}`,
+              "Content-Type": "application/json",
+              "model": "s3-pro-free"
+            },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`Fish HTTP ${res.status}`);
+          const url = URL.createObjectURL(await res.blob());
+          const audio = new Audio(url);
+          audio.onended = () => { URL.revokeObjectURL(url); isSpeaking = false; document.getElementById("ttsBadge").textContent = "VOICE: READY"; };
+          audio.onerror = () => { isSpeaking = false; speakBrowser(text); };
+          await audio.play();
+          return;
+        } catch (e) {
+          addLog("FISH FALLBACK: " + e.message);
+        }
+      }
+      speakBrowser(text);
+    }
+
+    function testVoice() {
+      if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+      const msg = "Sprachmodul aktiv. Ich bin bereit, mein Herr.";
+      document.getElementById("voiceStatus").textContent = msg;
+      addLog("JARVIS: " + msg);
+      speakOut(msg);
+    }
+
+    function replyJarvis(text) {
+      document.getElementById("voiceStatus").textContent = text;
+      addLog("JARVIS: " + text);
+      speakOut(text);
+    }
+
+    // Befehle verarbeiten (inkl. E-Mails & Kalender checken)
+    async function handleCommand(raw) {
+      const text = raw.trim();
+      if (!text) return;
+      addLog("DU: " + text);
+
+      const lower = text.toLowerCase();
+      const checksMail = lower.includes("e-mail") || lower.includes("email") || lower.includes("mail") || lower.includes("postfach");
+      const checksCal = lower.includes("kalender") || lower.includes("termin");
+
+      // Lokaler Check, wenn explizit nach E-Mails & Kalender gefragt wird (auch ohne KI-Key sofort nützlich)
+      if ((checksMail || checksCal) && !cfg.llmKey) {
+        let parts = [];
+        if (checksMail) {
+          parts.push(emails.length ? `Du hast ${emails.length} E-Mails: ${emails.map(m => `${m.from} (${m.subject})`).join(", ")}.` : "Dein Postfach ist leer.");
+        }
+        if (checksCal) {
+          parts.push(events.length ? `Im Kalender stehen: ${events.map(e => `${e.time} Uhr ${e.title}`).join(", ")}.` : "Keine Termine eingetragen.");
+        }
+        replyJarvis(parts.join(" "));
+        return;
+      }
+
+      if (!cfg.llmKey) {
+        replyJarvis("Bitte klicke oben auf API & Stimme und trage deinen kostenlosen Groq- oder Gemini-Key ein.");
+        return;
+      }
+
+      const sys = `Du bist J.A.R.V.I.S. Antworte kurz und präzise auf Deutsch.
+Aktuelle Uhrzeit: ${new Date().toLocaleTimeString("de-DE")}.
+Kalender: ${JSON.stringify(events)}.
+E-Mails (lokal/synchronisiert): ${JSON.stringify(emails)}.
+Wenn der Nutzer einen Termin anlegt, hänge am Ende an: ACTION_EVENT:{"title":"...","time":"HH:MM"}`;
+
+      try {
+        let answer = "";
+        if (cfg.provider === "groq") {
+          const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${cfg.llmKey}` },
+            body: JSON.stringify({
+              model: "openai/gpt-oss-120b",
+              messages: [{ role: "system", content: sys }, { role: "user", content: text }],
+              temperature: 0.6
+            })
+          });
+          const d = await r.json();
+          if (d.error) throw new Error(d.error.message);
+          answer = d.choices[0].message.content;
+        } else {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.llmKey)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: `${sys}\n\n${text}` }] }] })
+          });
+          const d = await r.json();
+          if (d.error) throw new Error(d.error.message);
+          answer = d.candidates[0].content.parts[0].text;
+        }
+
+        const m = answer.match(/ACTION_EVENT:\s*(\{.*?\})/);
+        if (m) {
+          try {
+            const p = JSON.parse(m[1]);
+            events.push({ title: p.title || "Termin", time: p.time || "17:00" });
+            localStorage.setItem(EVT_KEY, JSON.stringify(events));
+            renderSideSummary();
+          } catch {}
+          answer = answer.replace(/ACTION_EVENT:\s*\{.*?\}/g, "").trim();
+        }
+
+        replyJarvis(answer);
+      } catch (err) {
+        replyJarvis("Fehler bei der Anfrage: " + err.message);
+      }
+    }
+
+    function onSubmit(e) {
+      e.preventDefault();
+      if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+      const inp = document.getElementById("cmdInput");
+      handleCommand(inp.value);
+      inp.value = "";
+    }
+
+    let rec, listening = false;
+    function toggleMic() {
+      if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        replyJarvis("Spracherkennung wird in diesem Browser nicht unterstützt. Nutze einfach das Eingabefeld unten.");
+        return;
+      }
+      if (!rec) {
+        rec = new SR();
+        rec.lang = "de-DE";
+        rec.onresult = e => handleCommand(e.results[0][0].transcript);
+        rec.onend = () => {
+          listening = false;
+          document.getElementById("micBadge").textContent = "[ STANDBY ]";
+        };
+      }
+      if (!listening) {
+        listening = true;
+        document.getElementById("micBadge").textContent = "[ LISTENING ]";
+        document.getElementById("voiceStatus").textContent = "Höre zu...";
+        rec.start();
+      } else {
+        rec.stop();
+      }
+    }
+
+    function openSettings() {
+      document.getElementById("provider").value = cfg.provider;
+      document.getElementById("llmKey").value = cfg.llmKey;
+      document.getElementById("fishKey").value = cfg.fishKey;
+      document.getElementById("fishVoiceId").value = cfg.fishVoiceId;
+      document.getElementById("settingsModal").classList.add("open");
+    }
     function closeSettings() { document.getElementById("settingsModal").classList.remove("open"); }
     function saveSettings() {
       cfg = {
+        provider: document.getElementById("provider").value,
         llmKey: document.getElementById("llmKey").value.trim(),
         fishKey: document.getElementById("fishKey").value.trim(),
         fishVoiceId: document.getElementById("fishVoiceId").value.trim()
       };
       localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
       closeSettings();
+      replyJarvis("Einstellungen gespeichert.");
     }
   </script>
 </body>
