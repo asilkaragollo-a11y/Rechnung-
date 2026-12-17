@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>J.A.R.V.I.S. // VOICE LINK</title>
+  <title>J.A.R.V.I.S. // CALL LINK</title>
   <style>
     :root {
       --bg: #03060a;
       --cyan: #38bdf8;
       --cyan-bright: #38e8ff;
       --orange: #f59e0b;
+      --green: #34d399;
       --text: #94a3b8;
       --bright: #e2e8f0;
       --panel-border: rgba(56, 189, 248, 0.22);
@@ -21,8 +22,8 @@
       min-height: 100vh;
       background-color: var(--bg);
       background-image:
-        radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.09) 0%, transparent 60%),
-        radial-gradient(rgba(56, 189, 248, 0.13) 1px, transparent 1px);
+        radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.1) 0%, transparent 60%),
+        radial-gradient(rgba(56, 189, 248, 0.14) 1px, transparent 1px);
       background-size: 100% 100%, 26px 26px;
       color: var(--text);
       overflow: hidden;
@@ -31,50 +32,49 @@
 
     .top-bar {
       position: fixed;
-      top: 14px; left: 24px; right: 24px;
+      top: 14px; left: 20px; right: 20px;
       display: flex; justify-content: space-between; align-items: flex-start;
-      z-index: 30; pointer-events: none;
+      z-index: 30; pointer-events: none; gap: 10px;
     }
     .top-bar > * { pointer-events: auto; }
 
     .brand-box { font-size: 0.85rem; font-weight: bold; letter-spacing: 0.14em; color: var(--bright); }
-    .status-row { display: flex; gap: 8px; margin-top: 6px; font-size: 0.68rem; }
+    .status-row { display: flex; gap: 6px; margin-top: 6px; font-size: 0.66rem; flex-wrap: wrap; }
     .badge {
       border: 1px solid var(--cyan);
       padding: 2px 7px; border-radius: 3px;
       color: var(--cyan); font-weight: bold;
     }
-    .badge.active { background: rgba(56, 189, 248, 0.16); }
+    .badge.active { background: rgba(56, 189, 248, 0.18); }
+    .badge.live { border-color: var(--green); color: var(--green); background: rgba(52, 211, 153, 0.14); }
 
-    .clock-box { text-align: right; font-size: 1.05rem; font-weight: bold; color: var(--bright); }
+    .clock-box { text-align: right; font-size: 1rem; font-weight: bold; color: var(--bright); }
     .sys-ready {
-      display: inline-block; font-size: 0.65rem; border: 1px solid var(--orange);
-      color: var(--orange); padding: 2px 6px; margin-left: 8px; font-weight: bold;
+      display: inline-block; font-size: 0.64rem; border: 1px solid var(--orange);
+      color: var(--orange); padding: 2px 6px; margin-left: 6px; font-weight: bold;
     }
 
     .hud-container {
       position: fixed; inset: 0;
-      display: grid; grid-template-columns: 270px 1fr 270px;
-      padding: 74px 24px 86px 24px;
+      display: grid; grid-template-columns: 260px 1fr 260px;
+      padding: 74px 20px 104px 20px;
       pointer-events: none;
       z-index: 10;
     }
-    @media (max-width: 900px) {
-      .hud-container { grid-template-columns: 1fr; padding: 110px 14px 110px 14px; }
+    @media (max-width: 920px) {
+      .hud-container { grid-template-columns: 1fr; padding: 110px 14px 124px 14px; }
       .col-left, .col-right { display: none; }
     }
 
-    .col-left, .col-right {
-      display: flex; flex-direction: column; gap: 14px; pointer-events: auto;
-    }
+    .col-left, .col-right { display: flex; flex-direction: column; gap: 12px; pointer-events: auto; }
 
     .widget {
-      background: rgba(4, 8, 15, 0.72);
+      background: rgba(4, 8, 15, 0.74);
       border-left: 2px solid var(--cyan);
       padding: 10px; font-size: 0.68rem;
     }
     .widget-title {
-      font-size: 0.72rem; font-weight: bold; color: var(--bright);
+      font-size: 0.7rem; font-weight: bold; color: var(--bright);
       letter-spacing: 0.1em; margin-bottom: 8px;
       border-bottom: 1px solid var(--panel-border); padding-bottom: 3px;
     }
@@ -84,13 +84,13 @@
     .vital-val { color: var(--cyan); }
 
     .log-box {
-      flex: 1; overflow-y: auto; max-height: 220px;
-      font-size: 0.62rem; line-height: 1.4; color: var(--cyan);
+      flex: 1; overflow-y: auto; max-height: 230px;
+      font-size: 0.62rem; line-height: 1.45; color: var(--cyan);
     }
-    .log-line { margin-bottom: 4px; word-break: break-word; }
+    .log-line { margin-bottom: 5px; word-break: break-word; }
 
-    .radar-widget { display: flex; flex-direction: column; align-items: center; padding: 6px; }
-    .radar-canvas { width: 100px; height: 100px; }
+    .radar-widget { display: flex; flex-direction: column; align-items: center; padding: 8px; }
+    .radar-canvas { width: 96px; height: 96px; }
 
     .center-stage {
       position: fixed; inset: 0;
@@ -102,24 +102,29 @@
 
     .bottom-dock {
       position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-      width: min(720px, calc(100vw - 24px));
-      background: rgba(5, 11, 21, 0.9);
+      width: min(740px, calc(100vw - 24px));
+      background: rgba(5, 11, 21, 0.92);
       border: 1px solid var(--cyan);
-      padding: 8px 12px; border-radius: 4px;
+      padding: 9px 12px; border-radius: 4px;
       display: flex; flex-direction: column; gap: 8px;
       z-index: 30; font-size: 0.72rem;
     }
     .dock-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .voice-status-text { color: var(--cyan); font-weight: bold; flex: 1; min-width: 180px; }
+    .voice-status-text { color: var(--bright); font-weight: bold; flex: 1; min-width: 190px; line-height: 1.35; }
 
     .ctrl-btn {
       background: rgba(56, 189, 248, 0.15);
       border: 1px solid var(--cyan);
       color: var(--cyan); font-weight: bold;
-      padding: 5px 10px; border-radius: 2px;
+      padding: 6px 10px; border-radius: 2px;
       cursor: pointer; font-size: 0.68rem;
     }
     .ctrl-btn:hover { background: rgba(56, 189, 248, 0.32); }
+    .ctrl-btn.call-on {
+      border-color: var(--green);
+      color: var(--green);
+      background: rgba(52, 211, 153, 0.16);
+    }
 
     .cmd-row { display: flex; gap: 6px; }
     .cmd-row input {
@@ -129,7 +134,7 @@
 
     .api-btn {
       position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-      z-index: 35; background: rgba(4, 8, 15, 0.9); border: 1px solid var(--orange);
+      z-index: 35; background: rgba(4, 8, 15, 0.92); border: 1px solid var(--orange);
       color: var(--orange); padding: 4px 10px; font-size: 0.65rem; font-weight: bold;
       cursor: pointer; border-radius: 2px;
     }
@@ -157,9 +162,10 @@
 
   <header class="top-bar">
     <div class="brand-box">
-      JARVIS // VOICE LINK
+      JARVIS // CALL LINK
       <div class="status-row">
         <span class="badge active">ONLINE</span>
+        <span class="badge" id="callBadge">CALL: OFF</span>
         <span class="badge active" id="ttsBadge">VOICE: READY</span>
         <span class="badge" id="micBadge">[ STANDBY ]</span>
       </div>
@@ -175,9 +181,9 @@
       <div class="widget">
         <div class="widget-title">SYSTEM VITALS</div>
         <div class="vitals-grid">
-          <div class="vital-item"><span>CPU</span><span class="vital-val" id="cpuVal">89.5%</span></div>
-          <div class="vital-item"><span>RAM</span><span class="vital-val">89.8%</span></div>
+          <div class="vital-item"><span>MODE</span><span class="vital-val" id="modeVal">STANDBY</span></div>
           <div class="vital-item"><span>STANDORT</span><span class="vital-val">GIESSEN</span></div>
+          <div class="vital-item"><span>VOICE ENGINE</span><span class="vital-val" id="engineVal">BROWSER DE</span></div>
           <div class="vital-item"><span>LATENCY</span><span class="vital-val">0.8ms</span></div>
         </div>
       </div>
@@ -207,14 +213,14 @@
 
   <footer class="bottom-dock">
     <div class="dock-top">
-      <span class="voice-status-text" id="voiceStatus">Bereit – klicke „Stimme testen“ oder „Mikrofon“ und sprich mit Jarvis.</span>
+      <span class="voice-status-text" id="voiceStatus">Tippe auf „📞 Anruf starten“, damit Jarvis mit dir spricht.</span>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="ctrl-btn" onclick="testVoice()">🔊 Stimme testen</button>
-        <button class="ctrl-btn" onclick="toggleMic()">🎤 Mikrofon</button>
+        <button class="ctrl-btn" id="callBtn" onclick="toggleCallMode()">📞 Anruf starten</button>
+        <button class="ctrl-btn" onclick="toggleMic()">🎤 Sprechen</button>
       </div>
     </div>
     <form class="cmd-row" onsubmit="onSubmit(event)">
-      <input type="text" id="cmdInput" placeholder="z. B. Checke meine E-Mails und meinen Kalender..." autocomplete="off" />
+      <input type="text" id="cmdInput" placeholder="Schreibe an Jarvis (er antwortet dir per Stimme)..." autocomplete="off" />
       <button type="submit" class="ctrl-btn">Senden</button>
     </form>
   </footer>
@@ -242,9 +248,9 @@
   </div>
 
   <script>
-    const CFG_KEY = "jarvis_link_cfg_v1";
-    const EVT_KEY = "jarvis_link_ev_v1";
-    const MAIL_KEY = "jarvis_link_mail_v1";
+    const CFG_KEY = "jarvis_call_cfg_v1";
+    const EVT_KEY = "jarvis_call_ev_v1";
+    const MAIL_KEY = "jarvis_call_mail_v1";
 
     let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{"provider":"groq","llmKey":"","fishKey":"","fishVoiceId":""}');
     let events = JSON.parse(localStorage.getItem(EVT_KEY) || '[{"time":"17:00","title":"Training"},{"time":"20:30","title":"System Check"}]');
@@ -252,6 +258,24 @@
 
     let isSpeaking = false;
     let speechPhase = 0;
+    let callActive = false;
+    let audioUnlocked = false;
+    let availableVoices = [];
+
+    function loadVoices() {
+      if ("speechSynthesis" in window) {
+        availableVoices = window.speechSynthesis.getVoices() || [];
+      }
+    }
+    loadVoices();
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function updateEngineLabel() {
+      document.getElementById("engineVal").textContent = cfg.fishKey ? "FISH + DE" : "BROWSER DE";
+    }
+    updateEngineLabel();
 
     function renderSideSummary() {
       const box = document.getElementById("inboxSummary");
@@ -269,13 +293,13 @@
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
     }
-    addLog("JARVIS VOICE LINK INITIALIZED");
+    addLog("CALL LINK INITIALIZED");
 
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     }
 
-    // 3D Particle Sphere (beweglich + öffnet/pulsiert beim Sprechen)
+    // 3D Particle Sphere
     const canvas = document.getElementById("canvas3d");
     const ctx = canvas.getContext("2d");
     let rotX = 0.45, rotY = 0.45, isDragging = false, prevX = 0, prevY = 0;
@@ -310,12 +334,13 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const cx = canvas.width / 2, cy = canvas.height / 2;
 
-      if (isSpeaking) speechPhase += 0.28;
-      // Kugel "öffnet" und weitet sich aus, wenn Jarvis spricht
-      const voiceOpen = isSpeaking ? (0.18 + Math.abs(Math.sin(speechPhase)) * 0.42 + Math.abs(Math.cos(speechPhase * 1.7)) * 0.18) : (Math.sin(Date.now() * 0.002) * 0.02);
+      if (isSpeaking) speechPhase += 0.3;
+      const voiceOpen = isSpeaking
+        ? (0.2 + Math.abs(Math.sin(speechPhase)) * 0.44 + Math.abs(Math.cos(speechPhase * 1.8)) * 0.16)
+        : (Math.sin(Date.now() * 0.002) * 0.02);
       const baseR = Math.min(canvas.width, canvas.height) * 0.21 * (1 + voiceOpen * 0.35);
 
-      ctx.strokeStyle = isSpeaking ? "rgba(56, 232, 255, 0.55)" : "rgba(56, 189, 248, 0.24)";
+      ctx.strokeStyle = isSpeaking ? "rgba(56, 232, 255, 0.6)" : "rgba(56, 189, 248, 0.24)";
       ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.arc(cx, cy, baseR * 1.35, 0, Math.PI * 2); ctx.stroke();
 
@@ -323,17 +348,10 @@
       const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
 
       particles.forEach(p => {
-        // Partikel driften beim Sprechen radial nach außen ("öffnet sich")
-        const radialSpread = 1 + voiceOpen * (0.25 + 0.25 * Math.sin(speechPhase + p.phase));
-        let px3 = p.x * radialSpread;
-        let py3 = p.y * radialSpread;
-        let pz3 = p.z * radialSpread;
-
-        let x1 = px3 * cosY - pz3 * sinY;
-        let z1 = px3 * sinY + pz3 * cosY;
-        let y1 = py3 * cosX - z1 * sinX;
-        let z2 = py3 * sinX + z1 * cosX;
-
+        const radialSpread = 1 + voiceOpen * (0.26 + 0.24 * Math.sin(speechPhase + p.phase));
+        let px3 = p.x * radialSpread, py3 = p.y * radialSpread, pz3 = p.z * radialSpread;
+        let x1 = px3 * cosY - pz3 * sinY, z1 = px3 * sinY + pz3 * cosY;
+        let y1 = py3 * cosX - z1 * sinX, z2 = py3 * sinX + z1 * cosX;
         const persp = 360 / (360 + z2 * baseR);
         const sx = cx + x1 * baseR * persp;
         const sy = cy + y1 * baseR * persp;
@@ -345,7 +363,7 @@
         ctx.fill();
       });
 
-      if (!isDragging) rotY += isSpeaking ? 0.014 : 0.0025;
+      if (!isDragging) rotY += isSpeaking ? 0.015 : 0.0025;
       requestAnimationFrame(drawSphere);
     }
     drawSphere();
@@ -354,13 +372,13 @@
     const rCanvas = document.getElementById("radarCanvas");
     const rCtx = rCanvas.getContext("2d");
     function drawRadar() {
-      rCtx.clearRect(0, 0, 100, 100);
+      rCtx.clearRect(0, 0, 96, 96);
       rCtx.strokeStyle = "rgba(56, 189, 248, 0.35)";
-      rCtx.beginPath(); rCtx.arc(50, 50, 42, 0, Math.PI * 2); rCtx.stroke();
-      rCtx.beginPath(); rCtx.arc(50, 50, 22, 0, Math.PI * 2); rCtx.stroke();
+      rCtx.beginPath(); rCtx.arc(48, 48, 40, 0, Math.PI * 2); rCtx.stroke();
+      rCtx.beginPath(); rCtx.arc(48, 48, 20, 0, Math.PI * 2); rCtx.stroke();
       const ang = Date.now() * 0.003;
       rCtx.strokeStyle = "#38e8ff";
-      rCtx.beginPath(); rCtx.moveTo(50, 50); rCtx.lineTo(50 + Math.cos(ang) * 42, 50 + Math.sin(ang) * 42); rCtx.stroke();
+      rCtx.beginPath(); rCtx.moveTo(48, 48); rCtx.lineTo(48 + Math.cos(ang) * 40, 48 + Math.sin(ang) * 40); rCtx.stroke();
       requestAnimationFrame(drawRadar);
     }
     drawRadar();
@@ -372,31 +390,56 @@
       document.getElementById("clockTime").textContent = `${n.toLocaleTimeString("de-DE")}.${cs}`;
     }, 50);
 
-    // Sprachausgabe (Fish Audio + zuverlässiger Browser-Fallback)
-    function speakBrowser(text) {
+    // Satzweise Browser-Sprachausgabe (sehr stabil auf Safari/iPad/Chrome)
+    function speakBrowserChunks(text, onDone) {
       if (!("speechSynthesis" in window)) {
-        isSpeaking = false;
+        if (onDone) onDone();
         return;
       }
-      try {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = "de-DE";
-        u.rate = 1.02;
-        const deVoices = window.speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith("de"));
-        if (deVoices.length) u.voice = deVoices[0];
-        u.onstart = () => { isSpeaking = true; document.getElementById("ttsBadge").textContent = "VOICE: SPEAKING"; };
-        u.onend = () => { isSpeaking = false; document.getElementById("ttsBadge").textContent = "VOICE: READY"; };
-        u.onerror = () => { isSpeaking = false; document.getElementById("ttsBadge").textContent = "VOICE: READY"; };
-        window.speechSynthesis.speak(u);
-      } catch {
-        isSpeaking = false;
+      loadVoices();
+      window.speechSynthesis.cancel();
+
+      const chunks = text
+        .replace(/\s+/g, " ")
+        .match(/[^.!?]+[.!?]?/g)
+        ?.map(s => s.trim())
+        .filter(Boolean) || [text];
+
+      const deVoice = availableVoices.find(v => v.lang.toLowerCase().startsWith("de"));
+      let idx = 0;
+
+      function nextChunk() {
+        if (idx >= chunks.length) {
+          if (onDone) onDone();
+          return;
+        }
+        const utter = new SpeechSynthesisUtterance(chunks[idx++]);
+        utter.lang = "de-DE";
+        utter.rate = 1.02;
+        if (deVoice) utter.voice = deVoice;
+        utter.onend = nextChunk;
+        utter.onerror = nextChunk;
+        try {
+          window.speechSynthesis.speak(utter);
+        } catch {
+          nextChunk();
+        }
       }
+      nextChunk();
     }
 
     async function speakOut(text) {
+      audioUnlocked = true;
       isSpeaking = true;
       document.getElementById("ttsBadge").textContent = "VOICE: SPEAKING";
+
+      const finishSpeech = () => {
+        isSpeaking = false;
+        document.getElementById("ttsBadge").textContent = "VOICE: READY";
+        if (callActive) {
+          startMicOnce(true);
+        }
+      };
 
       if (cfg.fishKey) {
         try {
@@ -414,32 +457,53 @@
           if (!res.ok) throw new Error(`Fish HTTP ${res.status}`);
           const url = URL.createObjectURL(await res.blob());
           const audio = new Audio(url);
-          audio.onended = () => { URL.revokeObjectURL(url); isSpeaking = false; document.getElementById("ttsBadge").textContent = "VOICE: READY"; };
-          audio.onerror = () => { isSpeaking = false; speakBrowser(text); };
+          audio.onended = () => { URL.revokeObjectURL(url); finishSpeech(); };
+          audio.onerror = () => { URL.revokeObjectURL(url); speakBrowserChunks(text, finishSpeech); };
           await audio.play();
           return;
-        } catch (e) {
-          addLog("FISH FALLBACK: " + e.message);
+        } catch (err) {
+          addLog("FISH FALLBACK -> BROWSER VOICE: " + err.message);
         }
       }
-      speakBrowser(text);
-    }
 
-    function testVoice() {
-      if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
-      const msg = "Sprachmodul aktiv. Ich bin bereit, mein Herr.";
-      document.getElementById("voiceStatus").textContent = msg;
-      addLog("JARVIS: " + msg);
-      speakOut(msg);
+      speakBrowserChunks(text, finishSpeech);
     }
 
     function replyJarvis(text) {
-      document.getElementById("voiceStatus").textContent = text;
+      document.getElementById("voiceStatus").textContent = "Jarvis: " + text;
       addLog("JARVIS: " + text);
       speakOut(text);
     }
 
-    // Befehle verarbeiten (inkl. E-Mails & Kalender checken)
+    function toggleCallMode() {
+      audioUnlocked = true;
+      callActive = !callActive;
+      const btn = document.getElementById("callBtn");
+      const badge = document.getElementById("callBadge");
+      if (callActive) {
+        btn.classList.add("call-on");
+        btn.textContent = "📵 Anruf beenden";
+        badge.textContent = "CALL: LIVE";
+        badge.classList.add("live");
+        document.getElementById("modeVal").textContent = "CALL LIVE";
+        replyJarvis("Verbindung steht. Ich höre dir zu.");
+      } else {
+        btn.classList.remove("call-on");
+        btn.textContent = "📞 Anruf starten";
+        badge.textContent = "CALL: OFF";
+        badge.classList.remove("live");
+        document.getElementById("modeVal").textContent = "STANDBY";
+        if (rec && listening) {
+          try { rec.stop(); } catch {}
+        }
+        if ("speechSynthesis" in window) {
+          try { window.speechSynthesis.cancel(); } catch {}
+        }
+        isSpeaking = false;
+        document.getElementById("ttsBadge").textContent = "VOICE: READY";
+      }
+    }
+
     async function handleCommand(raw) {
       const text = raw.trim();
       if (!text) return;
@@ -449,11 +513,10 @@
       const checksMail = lower.includes("e-mail") || lower.includes("email") || lower.includes("mail") || lower.includes("postfach");
       const checksCal = lower.includes("kalender") || lower.includes("termin");
 
-      // Lokaler Check, wenn explizit nach E-Mails & Kalender gefragt wird (auch ohne KI-Key sofort nützlich)
       if ((checksMail || checksCal) && !cfg.llmKey) {
-        let parts = [];
+        const parts = [];
         if (checksMail) {
-          parts.push(emails.length ? `Du hast ${emails.length} E-Mails: ${emails.map(m => `${m.from} (${m.subject})`).join(", ")}.` : "Dein Postfach ist leer.");
+          parts.push(emails.length ? `Du hast ${emails.length} Nachrichten: ${emails.map(m => `${m.from} (${m.subject})`).join(", ")}.` : "Keine neuen E-Mails.");
         }
         if (checksCal) {
           parts.push(events.length ? `Im Kalender stehen: ${events.map(e => `${e.time} Uhr ${e.title}`).join(", ")}.` : "Keine Termine eingetragen.");
@@ -463,15 +526,15 @@
       }
 
       if (!cfg.llmKey) {
-        replyJarvis("Bitte klicke oben auf API & Stimme und trage deinen kostenlosen Groq- oder Gemini-Key ein.");
+        replyJarvis("Kein KI-Key hinterlegt. Tippe oben auf API und Stimme, um deinen kostenlosen Groq- oder Gemini-Key einzutragen.");
         return;
       }
 
-      const sys = `Du bist J.A.R.V.I.S. Antworte kurz und präzise auf Deutsch.
+      const sys = `Du bist J.A.R.V.I.S. in einem Telefonat. Antworte natürlich, kurz und gesprochen klingend auf Deutsch (ohne Markdown-Sterne oder Aufzählungszeichen, damit es sich gut vorlesen lässt).
 Aktuelle Uhrzeit: ${new Date().toLocaleTimeString("de-DE")}.
 Kalender: ${JSON.stringify(events)}.
-E-Mails (lokal/synchronisiert): ${JSON.stringify(emails)}.
-Wenn der Nutzer einen Termin anlegt, hänge am Ende an: ACTION_EVENT:{"title":"...","time":"HH:MM"}`;
+E-Mails: ${JSON.stringify(emails)}.
+Wenn der Nutzer einen Termin anlegt, hänge am Ende exakt an: ACTION_EVENT:{"title":"...","time":"HH:MM"}`;
 
       try {
         let answer = "";
@@ -512,43 +575,65 @@ Wenn der Nutzer einen Termin anlegt, hänge am Ende an: ACTION_EVENT:{"title":".
 
         replyJarvis(answer);
       } catch (err) {
-        replyJarvis("Fehler bei der Anfrage: " + err.message);
+        replyJarvis("Es gab ein Problem mit der KI-Verbindung: " + err.message);
       }
     }
 
     function onSubmit(e) {
       e.preventDefault();
-      if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+      audioUnlocked = true;
+      loadVoices();
       const inp = document.getElementById("cmdInput");
       handleCommand(inp.value);
       inp.value = "";
     }
 
     let rec, listening = false;
-    function toggleMic() {
-      if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+    function startMicOnce(fromCallAuto = false) {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        replyJarvis("Spracherkennung wird in diesem Browser nicht unterstützt. Nutze einfach das Eingabefeld unten.");
+        if (!fromCallAuto) {
+          replyJarvis("Spracherkennung ist hier im Browser nicht verfügbar. Nutze gerne das Textfeld unten – ich antworte dir trotzdem per Stimme.");
+        }
         return;
       }
       if (!rec) {
         rec = new SR();
         rec.lang = "de-DE";
-        rec.onresult = e => handleCommand(e.results[0][0].transcript);
+        rec.interimResults = false;
+        rec.onresult = e => {
+          const spoken = e.results[0][0].transcript;
+          handleCommand(spoken);
+        };
         rec.onend = () => {
+          listening = false;
+          document.getElementById("micBadge").textContent = "[ STANDBY ]";
+        };
+        rec.onerror = () => {
           listening = false;
           document.getElementById("micBadge").textContent = "[ STANDBY ]";
         };
       }
       if (!listening) {
-        listening = true;
-        document.getElementById("micBadge").textContent = "[ LISTENING ]";
-        document.getElementById("voiceStatus").textContent = "Höre zu...";
-        rec.start();
-      } else {
-        rec.stop();
+        try {
+          listening = true;
+          document.getElementById("micBadge").textContent = "[ LISTENING ]";
+          document.getElementById("voiceStatus").textContent = "Höre zu...";
+          rec.start();
+        } catch {
+          listening = false;
+        }
       }
+    }
+
+    function toggleMic() {
+      audioUnlocked = true;
+      loadVoices();
+      if (listening && rec) {
+        try { rec.stop(); } catch {}
+        return;
+      }
+      startMicOnce(false);
     }
 
     function openSettings() {
@@ -567,6 +652,7 @@ Wenn der Nutzer einen Termin anlegt, hänge am Ende an: ACTION_EVENT:{"title":".
         fishVoiceId: document.getElementById("fishVoiceId").value.trim()
       };
       localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+      updateEngineLabel();
       closeSettings();
       replyJarvis("Einstellungen gespeichert.");
     }
