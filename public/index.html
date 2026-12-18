@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>J.A.R.V.I.S. // CALL LINK</title>
+  <meta name="description" content="Voice-enabled J.A.R.V.I.S. call link HUD with minimalist blueprint standby orb, real-time voice reactivity, interactive blue Google Maps, server-side Gemini voice & AI assistant, and Gmail, Google Calendar, and Google Tasks integration." />
+  <meta property="og:title" content="J.A.R.V.I.S. // CALL LINK" />
+  <meta property="og:description" content="Voice-enabled J.A.R.V.I.S. call link HUD with minimalist blueprint standby orb, real-time voice reactivity, interactive blue Google Maps, server-side Gemini voice & AI assistant, and Gmail, Google Calendar, and Google Tasks integration." />
+  <meta name="theme-color" content="#f5faff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="J.A.R.V.I.S." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    // Early global listeners for Google Maps Platform quota & auth errors
+    window.gm_authFailure = () => {
+      window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    };
+    const __origConsoleError = console.error;
+    console.error = (...args) => {
+      __origConsoleError.apply(console, args);
+      const msg = args.map((a) => String(a)).join(' ');
+      if (msg.includes('OverQuotaMapError') || msg.includes('QuotaExceededError')) {
+        window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+      }
+    };
+  </script>
+  <style>
+    :root {
+      /* Light Futuristic Blueprint Standby Tokens */
+      --bg-ice: #f9fcff;
+      --bg-edge: #ecf3fa;
+      --bp-line: #7ab6d8;
+      --bp-line-soft: rgba(114, 174, 212, 0.42);
+      --bp-line-faint: rgba(114, 174, 212, 0.22);
+      --hud-sky: #7bc7ec;
+      --hud-cyan: #3ab2e6;
+      --hud-deep: #1e78a8;
+      --hud-slate: #4f7996;
+      --amber: #f5a230;
+      --amber-glow: #ffd180;
+
+      /* Dark Sapphire Holographic Card Tokens */
+      --holo-bg: rgba(7, 22, 42, 0.90);
+      --holo-card: rgba(12, 34, 62, 0.78);
+      --holo-line: rgba(74, 195, 245, 0.32);
+      --holo-line-strong: rgba(74, 195, 245, 0.62);
+      --holo-text: #eaf4ff;
+      --holo-muted: #9bc0df;
+      --holo-dim: #6c92b3;
+      --green: #34d399;
+      --danger: #f87171;
+
+      --font-display: 'Chakra Petch', sans-serif;
+      --font-body: 'IBM Plex Sans', sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: radial-gradient(circle at 50% 50%, #ffffff 0%, var(--bg-ice) 58%, var(--bg-edge) 100%);
+      color: var(--hud-deep);
+      font-family: var(--font-body);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+      outline: 2px solid var(--amber);
+      outline-offset: 2px;
+    }
+
+    /* Quota Warning Banner (hidden unless gmp-quota-exceeded fires) */
+    .quota-banner {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 90;
+      background: #fffbeb;
+      border-bottom: 1px solid #fcd34d;
+      color: #78350f;
+      padding: 8px 16px;
+      font-size: 0.78rem;
+      line-height: 1.4;
+      text-align: center;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    }
+    .quota-banner.open { display: flex; }
+    .quota-banner a {
+      color: #451a03;
+      font-weight: 600;
+      text-decoration: underline;
+    }
+    .quota-close {
+      background: transparent;
+      border: 1px solid #f59e0b;
+      color: #78350f;
+      border-radius: 3px;
+      padding: 2px 8px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    /* Outer Architectural Blueprint Frame SVG */
+    .bp-frame {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Centerpiece Interactive Neural Orb Canvas */
+    #orbCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 3;
+      cursor: pointer;
+      touch-action: manipulation;
+      background-color: #000000;
+    }
+
+    /* Minimal Top-Left WEATHER Widget (matches reference!) */
+    .standby-widget {
+      position: fixed;
+      top: calc(clamp(22px, 4vh, 42px) + env(safe-area-inset-top));
+      z-index: 12;
+      pointer-events: auto;
+      user-select: none;
+      transition: opacity 0.25s ease;
+    }
+    .weather-widget {
+      left: calc(clamp(24px, 4vw, 48px) + env(safe-area-inset-left));
+      min-width: 158px;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      text-align: left;
+      padding: 10px 12px 8px 12px;
+      position: relative;
+    }
+    .time-widget {
+      right: calc(clamp(24px, 4vw, 48px) + env(safe-area-inset-right));
+      min-width: 162px;
+      text-align: right;
+      padding: 10px 12px 8px 12px;
+    }
+
+    /* Crisp Hairline Bracket Frame with Centered Top Tag */
+    .widget-bracket {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-left: 2.5px solid rgba(110, 178, 218, 0.72);
+      border-right: 1px solid rgba(110, 178, 218, 0.38);
+      border-bottom: 1px solid rgba(110, 178, 218, 0.34);
+    }
+    .time-widget .widget-bracket {
+      border-left: 1px solid rgba(110, 178, 218, 0.38);
+      border-right: 2.5px solid rgba(110, 178, 218, 0.72);
+    }
+    .widget-tag-bar {
+      position: absolute;
+      top: -6px;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .widget-tag-bar::before,
+    .widget-tag-bar::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(110, 178, 218, 0.55);
+    }
+    .widget-tag {
+      font-family: var(--font-display);
+      font-size: 0.56rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--hud-deep);
+      border: 1px solid rgba(110, 178, 218, 0.65);
+      background: var(--bg-ice);
+      padding: 1px 6px;
+      border-radius: 2px;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .weather-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .weather-icon {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      color: var(--hud-sky);
+    }
+    .weather-temp {
+      font-family: var(--font-display);
+      font-size: 2.25rem;
+      font-weight: 700;
+      line-height: 0.95;
+      color: var(--hud-sky);
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    .weather-cond {
+      font-family: var(--font-display);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #4a98c4;
+      margin-top: 3px;
+      text-transform: uppercase;
+    }
+    .widget-divider {
+      height: 1px;
+      background: rgba(110, 178, 218, 0.42);
+      margin: 7px 0 5px 0;
+    }
+    .weather-metrics {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-display);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #4997c3;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .weather-metrics span.unit {
+      font-size: 0.62rem;
+      font-weight: 500;
+      opacity: 0.82;
+      margin-left: 2px;
+    }
+
+    .time-main {
+      margin-top: 6px;
+      font-family: var(--font-display);
+      font-size: 2.15rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--hud-sky);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .time-sec {
+      font-size: 1.38rem;
+      color: #5db2dd;
+      margin-left: 2px;
+    }
+    .time-meta {
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: #4997c3;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Ultra-subtle live caption only shown when listening/thinking/speaking */
+    .live-caption {
+      position: fixed;
+      bottom: calc(clamp(28px, 5vh, 52px) + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(560px, calc(100vw - 96px));
+      text-align: center;
+      font-family: var(--font-display);
+      font-size: 0.82rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: #164e73;
+      background: rgba(248, 252, 255, 0.86);
+      border: 1px solid rgba(98, 174, 218, 0.48);
+      padding: 6px 14px;
+      border-radius: 3px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      z-index: 15;
+    }
+    .live-caption.visible { opacity: 1; }
+    .live-caption.error {
+      color: #991b1b;
+      border-color: rgba(220, 38, 38, 0.45);
+      background: rgba(254, 242, 242, 0.92);
+    }
+
+    /* Whisper-subtle corner controls (Standby stays completely pure) */
+    .standby-corner-actions {
+      position: fixed;
+      right: calc(clamp(24px, 4vw, 48px) + env(safe-area-inset-right));
+      bottom: calc(clamp(22px, 3.6vh, 38px) + env(safe-area-inset-bottom));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+    }
+    .corner-icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 4px;
+      background: rgba(246, 251, 255, 0.55);
+      border: 1px solid rgba(114, 174, 212, 0.36);
+      color: #2f739b;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.45;
+      transition: opacity 0.2s, border-color 0.2s, background 0.2s, color 0.2s;
+      backdrop-filter: blur(4px);
+    }
+    .corner-icon-btn:hover,
+    .corner-icon-btn:focus-visible,
+    .corner-icon-btn.active {
+      opacity: 1;
+      border-color: var(--hud-cyan);
+      background: rgba(235, 247, 255, 0.94);
+      color: #0e4a70;
+    }
+    .corner-icon-btn.live {
+      opacity: 0.92;
+      border-color: #10b981;
+      color: #047857;
+      background: rgba(236, 253, 245, 0.9);
+    }
+
+    /* Holographic Menu Popover (manual access — hidden in standby) */
+    .menu-sheet {
+      position: fixed;
+      right: calc(clamp(20px, 3.6vw, 44px) + env(safe-area-inset-right));
+      bottom: calc(clamp(68px, 10vh, 88px) + env(safe-area-inset-bottom));
+      width: min(300px, calc(100vw - 32px));
+      background: var(--holo-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--holo-line-strong);
+      border-radius: 6px;
+      padding: 14px;
+      z-index: 42;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      color: var(--holo-text);
+      box-shadow: 0 20px 50px rgba(4, 18, 36, 0.35);
+    }
+    .menu-sheet.open { display: flex; }
+    .menu-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--holo-line);
+    }
+    .menu-brand {
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #8ee0ff;
+    }
+    .menu-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .menu-btn {
+      background: rgba(18, 52, 92, 0.65);
+      border: 1px solid var(--holo-line);
+      color: var(--holo-text);
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 9px 10px;
+      min-height: 40px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      text-align: center;
+    }
+    .menu-btn:hover { border-color: #7dd3fc; background: rgba(28, 76, 128, 0.85); }
+    .menu-btn.amber { border-color: rgba(245, 162, 48, 0.55); color: var(--amber-glow); }
+    .menu-btn.live { border-color: var(--green); color: #a7f3d0; background: rgba(16, 185, 129, 0.18); }
+
+    .menu-cmd-form {
+      display: flex;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid var(--holo-line);
+    }
+    .menu-cmd-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(4, 14, 28, 0.85);
+      border: 1px solid var(--holo-line);
+      border-radius: 4px;
+      color: var(--holo-text);
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      padding: 8px 10px;
+      min-height: 38px;
+    }
+    .menu-cmd-input::placeholder { color: var(--holo-dim); }
+
+    /* Voice-Triggered Blue Holographic Card Overlay */
+    .drawer {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -48%) scale(0.97);
+      width: min(820px, calc(100vw - 32px));
+      max-height: min(76vh, 660px);
+      background: var(--holo-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--holo-line-strong);
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      z-index: 30;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      color: var(--holo-text);
+      box-shadow: 0 28px 70px rgba(4, 20, 40, 0.42), inset 0 0 28px rgba(58, 178, 230, 0.08);
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+    .drawer.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, -50%) scale(1);
+    }
+    .drawer-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--holo-line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(12, 34, 62, 0.65);
+    }
+    .drawer-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .drawer-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ac3f5;
+      box-shadow: 0 0 10px #4ac3f5;
+      flex-shrink: 0;
+    }
+    .drawer-title {
+      font-family: var(--font-display);
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: #eaf6ff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drawer-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(74, 195, 245, 0.35) transparent;
+    }
+
+    /* Blue Holographic Map Container (CF2: explicit height!) */
+    .holo-map-wrap {
+      position: relative;
+      width: 100%;
+      height: min(54vh, 430px);
+      min-height: 300px;
+      border-radius: 5px;
+      overflow: hidden;
+      border: 1px solid var(--holo-line-strong);
+      background: #07192f;
+    }
+    #holoMap {
+      width: 100%;
+      height: 100%;
+      min-height: 300px;
+    }
+    /* Subtle sapphire blueprint tint while preserving map legibility & attribution */
+    .holo-map-wrap::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(16, 108, 178, 0.16) 0%, rgba(10, 62, 118, 0.12) 100%);
+      mix-blend-mode: screen;
+      pointer-events: none;
+    }
+    .holo-map-coords {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #9bd6f5;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom Holographic Marker Pin */
+    .jarvis-map-pin {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translateY(-6px);
+    }
+    .jarvis-map-pin-core {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #f5a230;
+      border: 2px solid #fff7e6;
+      box-shadow: 0 0 14px rgba(245, 162, 48, 0.9), 0 0 24px rgba(74, 195, 245, 0.8);
+      z-index: 2;
+    }
+    .jarvis-map-pin-pulse {
+      position: absolute;
+      top: -9px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 2px solid rgba(74, 195, 245, 0.85);
+      animation: pinPulse 1.8s ease-out infinite;
+    }
+    .jarvis-map-pin-label {
+      margin-top: 6px;
+      padding: 3px 9px;
+      border-radius: 3px;
+      background: rgba(6, 22, 42, 0.92);
+      border: 1px solid rgba(74, 195, 245, 0.7);
+      color: #eaf6ff;
+      font-family: var(--font-display);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    }
+    @keyframes pinPulse {
+      0% { transform: scale(0.5); opacity: 0.95; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+
+    /* Drawer UI Controls */
+    .toolbar-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .field, .textarea, .voice-select {
+      flex: 1;
+      min-width: 160px;
+      background: rgba(4, 14, 28, 0.88);
+      border: 1px solid var(--holo-line);
+      color: var(--holo-text);
+      font-family: var(--font-body);
+      font-size: 0.86rem;
+      padding: 9px 12px;
+      min-height: 40px;
+      border-radius: 4px;
+    }
+    .textarea { min-height: 82px; resize: vertical; }
+    .field::placeholder, .textarea::placeholder { color: var(--holo-dim); }
+
+    .ghost-btn {
+      background: rgba(14, 38, 68, 0.75);
+      border: 1px solid var(--holo-line);
+      color: var(--holo-text);
+      font-family: var(--font-body);
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 8px 12px;
+      min-height: 38px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .ghost-btn:hover { border-color: #7dd3fc; background: rgba(24, 62, 108, 0.9); }
+
+    .action-btn {
+      background: rgba(58, 178, 230, 0.16);
+      border: 1px solid rgba(74, 195, 245, 0.5);
+      color: #cfefff;
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 8px 12px;
+      min-height: 40px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .action-btn:hover { background: rgba(58, 178, 230, 0.28); border-color: #8ee0ff; }
+
+    .dock-btn {
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 4px;
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid var(--holo-line);
+      background: rgba(18, 48, 84, 0.85);
+      color: var(--holo-text);
+    }
+    .dock-btn.primary {
+      background: rgba(245, 162, 48, 0.2);
+      border-color: var(--amber);
+      color: #fef3c7;
+    }
+    .dock-btn.primary:hover { background: rgba(245, 162, 48, 0.32); }
+    .dock-btn.primary.live {
+      background: rgba(52, 211, 153, 0.22);
+      border-color: var(--green);
+      color: #d1fae5;
+    }
+
+    .nav-tab {
+      background: transparent;
+      border: 1px solid var(--holo-line);
+      color: var(--holo-muted);
+      font-size: 0.78rem;
+      padding: 7px 12px;
+      min-height: 36px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .nav-tab.active {
+      color: #eaf6ff;
+      background: rgba(74, 195, 245, 0.2);
+      border-color: #7dd3fc;
+    }
+
+    .list-card {
+      padding: 13px 15px;
+      background: var(--holo-card);
+      border: 1px solid var(--holo-line);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .list-card.unread { border-color: rgba(245, 162, 48, 0.65); }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .card-title { font-weight: 600; font-size: 0.92rem; color: #f2f9ff; }
+    .card-meta { font-family: var(--font-mono); font-size: 0.7rem; color: var(--holo-dim); }
+    .card-body { font-size: 0.84rem; line-height: 1.5; color: var(--holo-muted); }
+
+    .notice-box {
+      padding: 11px 13px;
+      border: 1px solid rgba(245, 162, 48, 0.45);
+      background: rgba(245, 162, 48, 0.1);
+      border-radius: 4px;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #fde68a;
+    }
+    .empty-state {
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--holo-muted);
+      font-size: 0.88rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .skeleton {
+      height: 16px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, rgba(74, 195, 245, 0.08) 0%, rgba(74, 195, 245, 0.2) 50%, rgba(74, 195, 245, 0.08) 100%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s linear infinite;
+    }
+    @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+    .task-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      background: var(--holo-card);
+      border: 1px solid var(--holo-line);
+      border-radius: 4px;
+    }
+    .task-left { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0; }
+    .task-done { text-decoration: line-through; color: var(--holo-dim); }
+    .task-check {
+      width: 22px; height: 22px; min-width: 22px;
+      margin-top: 2px;
+      border: 1px solid var(--holo-line-strong);
+      border-radius: 3px;
+      background: transparent;
+      color: var(--green);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .wa-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 9px 14px;
+      min-height: 40px;
+      border-radius: 4px;
+      background: rgba(52, 211, 153, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #a7f3d0;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 500;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+    }
+    .log-entry {
+      padding: 8px 10px;
+      background: var(--holo-card);
+      border: 1px solid var(--holo-line);
+      border-radius: 4px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+    .log-meta {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--holo-dim);
+      margin-bottom: 3px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .role-jarvis { color: var(--amber-glow); }
+    .role-user { color: #7dd3fc; }
+    .role-tool { color: var(--green); }
+    .source-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+    .source-link { color: #8ee0ff; font-size: 0.72rem; text-decoration: underline; }
+
+    /* Draft Tray */
+    .draft-tray {
+      position: fixed;
+      bottom: calc(68px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(680px, calc(100vw - 32px));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 36;
+      pointer-events: none;
+    }
+    .draft-card {
+      pointer-events: auto;
+      background: var(--holo-bg);
+      border: 1px solid rgba(52, 211, 153, 0.6);
+      border-radius: 5px;
+      padding: 12px 14px;
+      color: var(--holo-text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Modals (Confirmation + Incoming Call) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 14, 28, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 70;
+    }
+    .overlay.open { display: flex; }
+    .modal-card {
+      width: min(440px, 100%);
+      background: rgba(7, 22, 42, 0.96);
+      border: 1px solid var(--holo-line-strong);
+      border-radius: 8px;
+      padding: 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      color: var(--holo-text);
+    }
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+    .modal-copy { font-size: 0.9rem; line-height: 1.5; color: var(--holo-muted); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+
+    /* Official Google Sign-In Button */
+    .gsi-material-button {
+      background-color: #ffffff;
+      border: 1px solid #747775;
+      border-radius: 4px;
+      color: #1f1f1f;
+      cursor: pointer;
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 500;
+      height: 44px;
+      padding: 0 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      max-width: 280px;
+      width: 100%;
+    }
+    .gsi-material-button:hover { background-color: #f2f4f8; }
+    .gsi-material-button:disabled { opacity: 0.65; cursor: wait; }
+
+    @media (max-width: 640px) {
+      .weather-widget { min-width: 124px; padding: 8px 9px 6px 9px; }
+      .weather-icon { width: 32px; height: 32px; }
+      .weather-temp { font-size: 1.65rem; }
+      .weather-cond { font-size: 0.62rem; }
+      .weather-metrics { font-size: 0.64rem; gap: 8px; }
+      .time-widget { min-width: 124px; padding: 8px 9px 6px 9px; }
+      .time-main { font-size: 1.55rem; }
+      .time-sec { font-size: 1.05rem; }
+      .time-meta { font-size: 0.64rem; }
+      .drawer { max-height: 78vh; width: calc(100vw - 18px); }
+      .holo-map-wrap { height: 50vh; min-height: 260px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .skeleton, .jarvis-map-pin-pulse { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Case A Google Maps Quota Banner (hidden unless quota exceeded) -->
+  <div class="quota-banner" id="quotaBanner" role="alert">
+    <span>
+      Google Maps Platform quota reached. If you are the app owner, visit
+      <a href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors" target="_blank" rel="noopener noreferrer">maps developer site</a>
+      for instructions to update your account.
+    </span>
+    <button type="button" class="quota-close" id="quotaCloseBtn">Schließen</button>
+  </div>
+
+  <!-- Crisp Architectural Blueprint Frame SVG -->
+  <svg class="bp-frame" viewBox="0 0 1440 810" preserveAspectRatio="none" aria-hidden="true">
+    <!-- Sweeping outer architectural arcs -->
+    <circle cx="720" cy="405" r="460" fill="none" stroke="rgba(114, 174, 212, 0.25)" stroke-width="1" />
+    <circle cx="720" cy="405" r="590" fill="none" stroke="rgba(114, 174, 212, 0.14)" stroke-width="1" />
+    <!-- Primary chamfered double border -->
+    <polygon
+      points="46,18 1394,18 1422,46 1422,764 1394,792 46,792 18,764 18,46"
+      fill="none" stroke="rgba(105, 168, 208, 0.72)" stroke-width="1.6"
+    />
+    <polygon
+      points="52,24 1388,24 1416,52 1416,758 1388,786 52,786 24,758 24,52"
+      fill="none" stroke="rgba(130, 188, 224, 0.26)" stroke-width="0.9"
+    />
+    <!-- Subtle trapezoidal edge notches -->
+    <polygon points="590,18 850,18 836,27 604,27" fill="rgba(118, 178, 214, 0.42)" />
+    <polygon points="590,792 850,792 836,783 604,783" fill="rgba(118, 178, 214, 0.42)" />
+    <polygon points="18,320 27,334 27,476 18,490" fill="rgba(118, 178, 214, 0.42)" />
+    <polygon points="1422,320 1413,334 1413,476 1422,490" fill="rgba(118, 178, 214, 0.42)" />
+    <!-- Corner reinforcement accents -->
+    <path d="M 18 110 L 18 46 L 46 18 L 110 18" fill="none" stroke="#6aa9d1" stroke-width="2.2" />
+    <path d="M 1330 18 L 1394 18 L 1422 46 L 1422 110" fill="none" stroke="#6aa9d1" stroke-width="2.2" />
+    <path d="M 18 700 L 18 764 L 46 792 L 110 792" fill="none" stroke="#6aa9d1" stroke-width="2.2" />
+    <path d="M 1330 792 L 1394 792 L 1422 764 L 1422 700" fill="none" stroke="#6aa9d1" stroke-width="2.2" />
+  </svg>
+
+  <!-- Minimal Top-Left WEATHER Widget -->
+  <button type="button" class="standby-widget weather-widget" id="weatherWidget" title="Wetter aktualisieren" aria-label="Aktuelles Wetter">
+    <span class="widget-bracket" aria-hidden="true"></span>
+    <span class="widget-tag-bar" aria-hidden="true"><span class="widget-tag">WEATHER</span></span>
+    <div class="weather-top">
+      <svg class="weather-icon" id="weatherIcon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M22 42h24a10 10 0 0 0 2-19.8A13 13 0 0 0 23.2 18 9 9 0 0 0 22 42Z" />
+      </svg>
+      <div>
+        <div class="weather-temp" id="weatherTemp">--°C</div>
+        <div class="weather-cond" id="weatherCond">LÄDT...</div>
+      </div>
+    </div>
+    <div class="widget-divider"></div>
+    <div class="weather-metrics">
+      <span><strong id="weatherHum">--%</strong><span class="unit">HUM</span></span>
+      <span><strong id="weatherWind">--</strong><span class="unit">km/h</span></span>
+    </div>
+  </button>
+
+  <!-- Minimal Top-Right TIME Widget -->
+  <div class="standby-widget time-widget" aria-label="Aktuelle Uhrzeit und Datum">
+    <span class="widget-bracket" aria-hidden="true"></span>
+    <span class="widget-tag-bar" aria-hidden="true"><span class="widget-tag">TIME</span></span>
+    <div class="time-main"><span id="clockHM">--:--</span><span class="time-sec" id="clockSec">:--</span></div>
+    <div class="time-meta">
+      <span id="clockTz">UTC+1</span>
+      <span id="clockDate">--.--.----</span>
+    </div>
+  </div>
+
+  <!-- Central Voice-Reactive Neural Orb Canvas -->
+  <canvas id="orbCanvas" aria-label="J.A.R.V.I.S. Sprachkugel — antippen zum Sprechen"></canvas>
+
+  <!-- Transient Live Caption (only visible when listening/thinking/speaking/error) -->
+  <div class="live-caption" id="liveCaption" aria-live="polite"></div>
+
+  <!-- Whisper-subtle corner buttons (keeps Standby completely clean!) -->
+  <div class="standby-corner-actions">
+    <button type="button" class="corner-icon-btn" id="liveCallBtn" title="Live-Gespräch starten/beenden" aria-label="Live-Gespräch">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+        <line x1="12" y1="19" x2="12" y2="22" />
+      </svg>
+    </button>
+    <button type="button" class="corner-icon-btn" id="menuToggleBtn" title="Menü öffnen" aria-label="Menü">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="4" y1="7" x2="20" y2="7" />
+        <line x1="4" y1="12" x2="20" y2="12" />
+        <line x1="4" y1="17" x2="20" y2="17" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- Discreet Holographic Menu Sheet (hidden in standby) -->
+  <aside class="menu-sheet" id="menuSheet" aria-label="Jarvis Menü">
+    <div class="menu-head">
+      <span class="menu-brand">J.A.R.V.I.S.</span>
+      <button type="button" class="ghost-btn" id="menuCloseBtn" style="min-height:30px;padding:2px 9px;font-size:0.72rem;">Standby</button>
+    </div>
+    <div class="menu-grid">
+      <button type="button" class="menu-btn" data-open="emails">E-Mails</button>
+      <button type="button" class="menu-btn" data-open="calendar">Kalender</button>
+      <button type="button" class="menu-btn" data-open="tasks">Aufgaben</button>
+      <button type="button" class="menu-btn" data-open="map">Karte</button>
+      <button type="button" class="menu-btn" data-open="whatsapp">WhatsApp</button>
+      <button type="button" class="menu-btn" data-open="photos">Fotos</button>
+      <button type="button" class="menu-btn" data-open="voice">Stimme</button>
+      <button type="button" class="menu-btn" data-open="log">Verlauf</button>
+    </div>
+    <div class="menu-grid">
+      <button type="button" class="menu-btn amber" id="menuAuthBtn">Google anmelden</button>
+      <button type="button" class="menu-btn" id="menuWakeBtn">Wake-Word: AUS</button>
+    </div>
+    <form class="menu-cmd-form" id="cmdForm">
+      <input type="text" id="cmdInput" class="menu-cmd-input" placeholder="Befehl eingeben..." autocomplete="off" />
+      <button type="submit" class="action-btn" style="min-height:38px;padding:0 12px;">OK</button>
+    </form>
+  </aside>
+
+  <!-- Voice-Triggered Blue Holographic Card -->
+  <section class="drawer" id="drawer" aria-live="polite">
+    <div class="drawer-head">
+      <div class="drawer-title-wrap">
+        <span class="drawer-dot" aria-hidden="true"></span>
+        <h2 class="drawer-title" id="drawerTitle">Bereich</h2>
+      </div>
+      <div class="drawer-head-actions">
+        <button type="button" class="action-btn" id="drawerMicBtn" style="min-height:34px;padding:4px 10px;font-size:0.74rem;">Sprechen</button>
+        <button type="button" class="ghost-btn" id="drawerCloseBtn" style="min-height:34px;padding:4px 10px;font-size:0.74rem;">Standby</button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </section>
+
+  <!-- Draft Tray (WhatsApp ready-to-open cards) -->
+  <div class="draft-tray" id="draftTray"></div>
+
+  <!-- Confirmation Dialog for ALL Workspace Mutations -->
+  <div class="overlay" id="confirmOverlay" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-card">
+      <h2 class="modal-title" id="confirmTitle">Aktion bestätigen</h2>
+      <p class="modal-copy" id="confirmDesc"></p>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" id="confirmCancelBtn">Abbrechen</button>
+        <button type="button" class="dock-btn primary" id="confirmOkBtn">Bestätigen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Incoming Jarvis Call Overlay -->
+  <div class="overlay" id="incomingCallOverlay" role="alertdialog" aria-modal="true" aria-labelledby="callTitle">
+    <div class="modal-card" style="border-color: var(--amber); text-align: center;">
+      <div class="card-meta" style="color: var(--amber); letter-spacing: 0.14em;">EINGEHENDER ANRUF</div>
+      <h2 class="modal-title" id="callTitle">J.A.R.V.I.S. ruft dich an</h2>
+      <p class="modal-copy" id="callReason"></p>
+      <div class="modal-actions" style="justify-content: center;">
+        <button type="button" class="ghost-btn" id="callDeclineBtn">Ablehnen</button>
+        <button type="button" class="dock-btn primary live" id="callAcceptBtn">Annehmen</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
