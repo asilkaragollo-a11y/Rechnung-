@@ -2,659 +2,722 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>J.A.R.V.I.S. // CALL LINK</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>J.A.R.V.I.S. — HUD</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root {
-      --bg: #03060a;
+      --bg: #050912;
+      --panel: rgba(8, 18, 34, 0.78);
+      --border: rgba(56, 189, 248, 0.28);
       --cyan: #38bdf8;
-      --cyan-bright: #38e8ff;
-      --orange: #f59e0b;
-      --green: #34d399;
-      --text: #94a3b8;
-      --bright: #e2e8f0;
-      --panel-border: rgba(56, 189, 248, 0.22);
+      --cyan-soft: rgba(56, 189, 248, 0.16);
+      --text: #e2f1ff;
+      --muted: #7da2c4;
+      --ok: #34d399;
+      --warn: #fbbf24;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Courier New", Courier, monospace; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-    body {
-      min-height: 100vh;
-      background-color: var(--bg);
-      background-image:
-        radial-gradient(circle at 50% 50%, rgba(14, 165, 233, 0.1) 0%, transparent 60%),
-        radial-gradient(rgba(56, 189, 248, 0.14) 1px, transparent 1px);
-      background-size: 100% 100%, 26px 26px;
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 42%, #0c223d 0%, var(--bg) 68%);
       color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
       overflow: hidden;
-      user-select: none;
     }
 
-    .top-bar {
-      position: fixed;
-      top: 14px; left: 20px; right: 20px;
-      display: flex; justify-content: space-between; align-items: flex-start;
-      z-index: 30; pointer-events: none; gap: 10px;
-    }
-    .top-bar > * { pointer-events: auto; }
-
-    .brand-box { font-size: 0.85rem; font-weight: bold; letter-spacing: 0.14em; color: var(--bright); }
-    .status-row { display: flex; gap: 6px; margin-top: 6px; font-size: 0.66rem; flex-wrap: wrap; }
-    .badge {
-      border: 1px solid var(--cyan);
-      padding: 2px 7px; border-radius: 3px;
-      color: var(--cyan); font-weight: bold;
-    }
-    .badge.active { background: rgba(56, 189, 248, 0.18); }
-    .badge.live { border-color: var(--green); color: var(--green); background: rgba(52, 211, 153, 0.14); }
-
-    .clock-box { text-align: right; font-size: 1rem; font-weight: bold; color: var(--bright); }
-    .sys-ready {
-      display: inline-block; font-size: 0.64rem; border: 1px solid var(--orange);
-      color: var(--orange); padding: 2px 6px; margin-left: 6px; font-weight: bold;
+    .app {
+      display: grid;
+      grid-template-columns: 260px 1fr 260px;
+      grid-template-rows: 58px 1fr 84px;
+      width: 100%;
+      height: 100%;
+      gap: 10px;
+      padding: 10px;
     }
 
-    .hud-container {
-      position: fixed; inset: 0;
-      display: grid; grid-template-columns: 260px 1fr 260px;
-      padding: 74px 20px 104px 20px;
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 0 30px rgba(2, 132, 199, 0.08);
+    }
+
+    header.panel {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      letter-spacing: 0.18em;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--cyan);
+    }
+
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 12px var(--ok);
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .sidebar {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 6px;
+    }
+
+    #radarCanvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      background: rgba(3, 10, 22, 0.8);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+    }
+
+    .metric {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .mail-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(15, 33, 60, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.14);
+      font-size: 12px;
+      margin-bottom: 7px;
+    }
+
+    .mail-from { font-weight: 600; color: var(--cyan); }
+    .mail-subj { color: var(--text); margin-top: 2px; }
+
+    .stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #sphereCanvas {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #sphereCanvas:active { cursor: grabbing; }
+
+    .call-overlay {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(4, 15, 30, 0.82);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
       pointer-events: none;
-      z-index: 10;
-    }
-    @media (max-width: 920px) {
-      .hud-container { grid-template-columns: 1fr; padding: 110px 14px 124px 14px; }
-      .col-left, .col-right { display: none; }
     }
 
-    .col-left, .col-right { display: flex; flex-direction: column; gap: 12px; pointer-events: auto; }
-
-    .widget {
-      background: rgba(4, 8, 15, 0.74);
-      border-left: 2px solid var(--cyan);
-      padding: 10px; font-size: 0.68rem;
+    .transcript {
+      position: absolute;
+      bottom: 14px;
+      left: 16px;
+      right: 16px;
+      max-height: 110px;
+      overflow-y: auto;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(4, 12, 24, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      font-size: 13px;
+      line-height: 1.45;
     }
-    .widget-title {
-      font-size: 0.7rem; font-weight: bold; color: var(--bright);
-      letter-spacing: 0.1em; margin-bottom: 8px;
-      border-bottom: 1px solid var(--panel-border); padding-bottom: 3px;
+
+    .dock.panel {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
     }
-
-    .vitals-grid { display: flex; flex-direction: column; gap: 4px; }
-    .vital-item { display: flex; justify-content: space-between; }
-    .vital-val { color: var(--cyan); }
-
-    .log-box {
-      flex: 1; overflow-y: auto; max-height: 230px;
-      font-size: 0.62rem; line-height: 1.45; color: var(--cyan);
-    }
-    .log-line { margin-bottom: 5px; word-break: break-word; }
-
-    .radar-widget { display: flex; flex-direction: column; align-items: center; padding: 8px; }
-    .radar-canvas { width: 96px; height: 96px; }
-
-    .center-stage {
-      position: fixed; inset: 0;
-      display: flex; align-items: center; justify-content: center;
-      z-index: 5; pointer-events: auto;
-    }
-    #canvas3d { width: 100vw; height: 100vh; display: block; cursor: grab; }
-    #canvas3d:active { cursor: grabbing; }
-
-    .bottom-dock {
-      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-      width: min(740px, calc(100vw - 24px));
-      background: rgba(5, 11, 21, 0.92);
-      border: 1px solid var(--cyan);
-      padding: 9px 12px; border-radius: 4px;
-      display: flex; flex-direction: column; gap: 8px;
-      z-index: 30; font-size: 0.72rem;
-    }
-    .dock-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .voice-status-text { color: var(--bright); font-weight: bold; flex: 1; min-width: 190px; line-height: 1.35; }
 
     .ctrl-btn {
-      background: rgba(56, 189, 248, 0.15);
-      border: 1px solid var(--cyan);
-      color: var(--cyan); font-weight: bold;
-      padding: 6px 10px; border-radius: 2px;
-      cursor: pointer; font-size: 0.68rem;
-    }
-    .ctrl-btn:hover { background: rgba(56, 189, 248, 0.32); }
-    .ctrl-btn.call-on {
-      border-color: var(--green);
-      color: var(--green);
-      background: rgba(52, 211, 153, 0.16);
+      border: 1px solid var(--border);
+      background: var(--cyan-soft);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
     }
 
-    .cmd-row { display: flex; gap: 6px; }
-    .cmd-row input {
-      flex: 1; background: #03070e; border: 1px solid rgba(56, 189, 248, 0.35);
-      color: var(--bright); padding: 6px 8px; font-size: 0.72rem; outline: none;
+    .ctrl-btn.active {
+      background: rgba(52, 211, 153, 0.22);
+      border-color: var(--ok);
+      color: #d1fae5;
     }
 
-    .api-btn {
-      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-      z-index: 35; background: rgba(4, 8, 15, 0.92); border: 1px solid var(--orange);
-      color: var(--orange); padding: 4px 10px; font-size: 0.65rem; font-weight: bold;
-      cursor: pointer; border-radius: 2px;
+    .prompt-input {
+      flex: 1;
+      min-width: 120px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(3, 10, 22, 0.85);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
     }
 
-    .modal-bg {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82);
-      display: none; align-items: center; justify-content: center; z-index: 50; padding: 14px;
+    .settings-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 14, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
     }
-    .modal-bg.open { display: flex; }
-    .modal {
-      background: #060c16; border: 1px solid var(--cyan);
-      padding: 16px; width: min(380px, 100%); border-radius: 4px;
-      display: flex; flex-direction: column; gap: 8px;
+
+    .settings-modal.open { display: flex; }
+
+    .settings-card {
+      width: 100%;
+      max-width: 440px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
-    .modal label { font-size: 0.65rem; color: var(--cyan); }
-    .modal input, .modal select {
-      background: #03060b; border: 1px solid rgba(56, 189, 248, 0.35);
-      color: var(--bright); padding: 6px; font-size: 0.74rem; outline: none;
+
+    .settings-card label {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .settings-card input {
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(3, 10, 22, 0.9);
+      color: var(--text);
+    }
+
+    @media (max-width: 980px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: 54px 1fr auto 76px;
+      }
+      .sidebar { display: none; }
+      .sidebar.mobile-visible {
+        display: flex;
+        position: fixed;
+        inset: 68px 12px 96px 12px;
+        z-index: 30;
+      }
     }
   </style>
 </head>
 <body>
-
-  <button class="api-btn" onclick="openSettings()">[ API &amp; STIMME ]</button>
-
-  <header class="top-bar">
-    <div class="brand-box">
-      JARVIS // CALL LINK
-      <div class="status-row">
-        <span class="badge active">ONLINE</span>
-        <span class="badge" id="callBadge">CALL: OFF</span>
-        <span class="badge active" id="ttsBadge">VOICE: READY</span>
-        <span class="badge" id="micBadge">[ STANDBY ]</span>
+  <div class="app">
+    <header class="panel">
+      <div class="brand">
+        <span class="pulse-dot" id="statusDot"></span>
+        <span>J.A.R.V.I.S.</span>
       </div>
-    </div>
-    <div class="clock-box">
-      <span id="clockTime">00:00:00.00</span>
-      <span class="sys-ready">[ SYS READY ]</span>
-    </div>
-  </header>
+      <div class="status-group">
+        <span id="clockText">--:--:--</span>
+        <span id="authState">Gmail: Offline</span>
+        <button class="ctrl-btn" onclick="openSettings()">⚙️ Keys</button>
+      </div>
+    </header>
 
-  <main class="hud-container">
-    <div class="col-left">
-      <div class="widget">
-        <div class="widget-title">SYSTEM VITALS</div>
-        <div class="vitals-grid">
-          <div class="vital-item"><span>MODE</span><span class="vital-val" id="modeVal">STANDBY</span></div>
-          <div class="vital-item"><span>STANDORT</span><span class="vital-val">GIESSEN</span></div>
-          <div class="vital-item"><span>VOICE ENGINE</span><span class="vital-val" id="engineVal">BROWSER DE</span></div>
-          <div class="vital-item"><span>LATENCY</span><span class="vital-val">0.8ms</span></div>
+    <aside class="panel sidebar" id="leftSidebar">
+      <div>
+        <div class="section-title">Radar &amp; Telemetrie</div>
+        <canvas id="radarCanvas" width="240" height="240"></canvas>
+      </div>
+      <div>
+        <div class="section-title">Systemstatus</div>
+        <div class="metric"><span>Audio-Kern</span><span id="audioMode">Idle</span></div>
+        <div class="metric"><span>LLM-Engine</span><span id="llmMode">Auto</span></div>
+        <div class="metric"><span>Ungelesen</span><span id="unreadCount">0</span></div>
+      </div>
+    </aside>
+
+    <main class="panel stage">
+      <div class="call-overlay" id="callOverlay">STANDBY · SPHÄRE INTERAKTIV</div>
+      <canvas id="sphereCanvas"></canvas>
+      <div class="transcript" id="transcript">System bereit. Verbinde Gmail oder starte einen Anruf.</div>
+    </main>
+
+    <aside class="panel sidebar" id="rightSidebar">
+      <div class="section-title">Posteingang (Gmail)</div>
+      <div id="mailList">
+        <div class="mail-item">
+          <div class="mail-from">Noch nicht verbunden</div>
+          <div class="mail-subj">Tippe unten auf „✉️ Gmail“, um ungelesene Mails zu laden.</div>
         </div>
       </div>
+    </aside>
 
-      <div class="widget" style="flex: 1; display: flex; flex-direction: column;">
-        <div class="widget-title">TELEMETRY / LOGS</div>
-        <div class="log-box" id="logBox"></div>
-      </div>
-    </div>
+    <footer class="panel dock">
+      <button class="ctrl-btn" id="callBtn" onclick="toggleCallMode()">📞 Anruf starten</button>
+      <button class="ctrl-btn" id="micBtn" onclick="toggleMic()">🎤 Sprechen</button>
+      <button class="ctrl-btn" id="gmailBtn" onclick="connectGmail()">✉️ Gmail</button>
+      <input class="prompt-input" id="promptInput" type="text" placeholder="Frag J.A.R.V.I.S. nach Mails, Terminen oder Aufgaben..." onkeydown="if(event.key==='Enter') sendPrompt()" />
+      <button class="ctrl-btn" onclick="sendPrompt()">Senden</button>
+    </footer>
+  </div>
 
-    <div class="center-stage">
-      <canvas id="canvas3d"></canvas>
-    </div>
-
-    <div class="col-right">
-      <div class="widget radar-widget">
-        <div class="widget-title" style="width: 100%;">DIAGNOSTICS</div>
-        <canvas class="radar-canvas" id="radarCanvas"></canvas>
-      </div>
-
-      <div class="widget" style="flex: 1; display: flex; flex-direction: column;">
-        <div class="widget-title">KALENDER &amp; POSTFACH</div>
-        <div class="log-box" id="inboxSummary"></div>
-      </div>
-    </div>
-  </main>
-
-  <footer class="bottom-dock">
-    <div class="dock-top">
-      <span class="voice-status-text" id="voiceStatus">Tippe auf „📞 Anruf starten“, damit Jarvis mit dir spricht.</span>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="ctrl-btn" id="callBtn" onclick="toggleCallMode()">📞 Anruf starten</button>
-        <button class="ctrl-btn" onclick="toggleMic()">🎤 Sprechen</button>
-      </div>
-    </div>
-    <form class="cmd-row" onsubmit="onSubmit(event)">
-      <input type="text" id="cmdInput" placeholder="Schreibe an Jarvis (er antwortet dir per Stimme)..." autocomplete="off" />
-      <button type="submit" class="ctrl-btn">Senden</button>
-    </form>
-  </footer>
-
-  <!-- Settings Modal -->
-  <div class="modal-bg" id="settingsModal">
-    <div class="modal">
-      <div style="color:var(--cyan); font-weight:bold; font-size:0.8rem; border-bottom:1px solid var(--cyan); padding-bottom:4px;">KI &amp; STIMME</div>
-      <label>KI-Anbieter</label>
-      <select id="provider">
-        <option value="groq">Groq (Free Tier)</option>
-        <option value="gemini">Google Gemini (Free Tier)</option>
-      </select>
-      <label>KI API-Key</label>
-      <input type="password" id="llmKey" placeholder="gsk_... oder AIza..." />
-      <label>Fish Audio API-Key (optional)</label>
-      <input type="password" id="fishKey" placeholder="Fish Audio Key..." />
-      <label>Fish Audio Voice-ID (optional)</label>
-      <input type="text" id="fishVoiceId" placeholder="reference_id..." />
-      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+  <div class="settings-modal" id="settingsModal" onclick="if(event.target===this) closeSettings()">
+    <div class="panel settings-card">
+      <div class="section-title">API-Schlüssel (lokal im Browser)</div>
+      <label>
+        Groq API Key (optional)
+        <input id="groqKeyInput" type="password" placeholder="gsk_..." />
+      </label>
+      <label>
+        Gemini API Key (optional)
+        <input id="geminiKeyInput" type="password" placeholder="AIza..." />
+      </label>
+      <label>
+        Fish Audio API Key (optional)
+        <input id="fishKeyInput" type="password" placeholder="fish_..." />
+      </label>
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:6px;">
         <button class="ctrl-btn" onclick="closeSettings()">Abbrechen</button>
-        <button class="ctrl-btn" onclick="saveSettings()">Speichern</button>
+        <button class="ctrl-btn active" onclick="saveSettings()">Speichern</button>
       </div>
     </div>
   </div>
 
   <script>
-    const CFG_KEY = "jarvis_call_cfg_v1";
-    const EVT_KEY = "jarvis_call_ev_v1";
-    const MAIL_KEY = "jarvis_call_mail_v1";
+    const GMAIL_CLIENT_ID = "323882035476-2fn05q3ucmpst42k3l65nc9ji3sb0erp.apps.googleusercontent.com";
+    const MAIL_KEY = "jarvis_gmail_cache_v1";
+    const KEYS_STORAGE = "jarvis_api_keys_v1";
 
-    let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{"provider":"groq","llmKey":"","fishKey":"","fishVoiceId":""}');
-    let events = JSON.parse(localStorage.getItem(EVT_KEY) || '[{"time":"17:00","title":"Training"},{"time":"20:30","title":"System Check"}]');
-    let emails = JSON.parse(localStorage.getItem(MAIL_KEY) || '[{"from":"Klinik-Leitung","subject":"Schichtplan & Raumplan","unread":true},{"from":"Cloud-Ops","subject":"API-Quota Bericht","unread":true}]');
+    let gmailTokenClient = null;
+    let gmailAccessToken = null;
+    let emails = JSON.parse(localStorage.getItem(MAIL_KEY) || "[]");
+    let callMode = false;
+    let listening = false;
+    let recognition = null;
+    let voiceAmplitude = 0;
+    let targetAmplitude = 0;
 
-    let isSpeaking = false;
-    let speechPhase = 0;
-    let callActive = false;
-    let audioUnlocked = false;
-    let availableVoices = [];
+    // --- 3D Partikel-Sphäre ---
+    const sphereCanvas = document.getElementById("sphereCanvas");
+    const sCtx = sphereCanvas.getContext("2d");
+    const particles = [];
+    const PARTICLE_COUNT = 520;
+    let rotX = 0.25, rotY = 0;
+    let dragging = false, lastX = 0, lastY = 0;
 
-    function loadVoices() {
-      if ("speechSynthesis" in window) {
-        availableVoices = window.speechSynthesis.getVoices() || [];
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      const phi = Math.acos(1 - (2 * (i + 0.5)) / PARTICLE_COUNT);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      particles.push({
+        x: Math.sin(phi) * Math.cos(theta),
+        y: Math.cos(phi),
+        z: Math.sin(phi) * Math.sin(theta),
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    sphereCanvas.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      rotY += (e.clientX - lastX) * 0.008;
+      rotX += (e.clientY - lastY) * 0.008;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener("pointerup", () => { dragging = false; });
+
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = sphereCanvas.getBoundingClientRect();
+      sphereCanvas.width = Math.max(1, rect.width * dpr);
+      sphereCanvas.height = Math.max(1, rect.height * dpr);
+      sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvases);
+    resizeCanvases();
+
+    // --- Radar ---
+    const radarCanvas = document.getElementById("radarCanvas");
+    const rCtx = radarCanvas.getContext("2d");
+    let radarAngle = 0;
+
+    function drawRadar() {
+      const w = radarCanvas.width, h = radarCanvas.height;
+      const cx = w / 2, cy = h / 2, r = w * 0.44;
+      rCtx.clearRect(0, 0, w, h);
+      rCtx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+      [0.33, 0.66, 1].forEach(f => {
+        rCtx.beginPath();
+        rCtx.arc(cx, cy, r * f, 0, Math.PI * 2);
+        rCtx.stroke();
+      });
+      radarAngle += 0.025;
+      rCtx.beginPath();
+      rCtx.moveTo(cx, cy);
+      rCtx.lineTo(cx + Math.cos(radarAngle) * r, cy + Math.sin(radarAngle) * r);
+      rCtx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      rCtx.stroke();
+    }
+
+    function animate() {
+      const w = sphereCanvas.clientWidth, h = sphereCanvas.clientHeight;
+      const cx = w / 2, cy = h / 2;
+      const baseRadius = Math.min(w, h) * 0.28;
+
+      voiceAmplitude += (targetAmplitude - voiceAmplitude) * 0.14;
+      if (targetAmplitude > 0.02) targetAmplitude *= 0.94;
+
+      if (!dragging) rotY += callMode ? 0.014 : 0.005;
+
+      sCtx.clearRect(0, 0, w, h);
+
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const pulse = 1 + voiceAmplitude * 0.28 + (callMode ? Math.sin(Date.now() * 0.004) * 0.02 : 0);
+
+      const projected = particles.map(p => {
+        const wave = 1 + Math.sin(Date.now() * 0.004 + p.phase) * 0.03 * (1 + voiceAmplitude * 4);
+        let x = p.x * baseRadius * pulse * wave;
+        let y = p.y * baseRadius * pulse * wave;
+        let z = p.z * baseRadius * pulse * wave;
+
+        const x1 = x * cosY - z * sinY;
+        const z1 = z * cosY + x * sinY;
+        const y2 = y * cosX - z1 * sinX;
+        const z2 = z1 * cosX + y * sinX;
+
+        const depth = (z2 + baseRadius * 1.6) / (baseRadius * 3.2);
+        return { sx: cx + x1, sy: cy + y2, depth };
+      }).sort((a, b) => a.depth - b.depth);
+
+      for (const pt of projected) {
+        const alpha = Math.max(0.15, Math.min(0.95, pt.depth));
+        const size = 1.2 + pt.depth * 2.2 + voiceAmplitude * 1.6;
+        sCtx.fillStyle = callMode
+          ? `rgba(52, 211, 153, ${alpha})`
+          : `rgba(56, 189, 248, ${alpha})`;
+        sCtx.beginPath();
+        sCtx.arc(pt.sx, pt.sy, size, 0, Math.PI * 2);
+        sCtx.fill();
       }
-    }
-    loadVoices();
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.onvoiceschanged = loadVoices;
-    }
 
-    function updateEngineLabel() {
-      document.getElementById("engineVal").textContent = cfg.fishKey ? "FISH + DE" : "BROWSER DE";
+      drawRadar();
+      requestAnimationFrame(animate);
     }
-    updateEngineLabel();
+    animate();
+
+    // --- UI & Uhr ---
+    function updateClock() {
+      document.getElementById("clockText").textContent =
+        new Date().toLocaleTimeString("de-DE", { hour12: false });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
 
     function renderSideSummary() {
-      const box = document.getElementById("inboxSummary");
-      const evHtml = events.map(e => `<div>• [KAL] ${escapeHtml(e.time)} – ${escapeHtml(e.title)}</div>`).join("");
-      const mailHtml = emails.map(m => `<div>• [MAIL] ${escapeHtml(m.from)}: ${escapeHtml(m.subject)}</div>`).join("");
-      box.innerHTML = `<div style="color:var(--bright); margin-bottom:4px;">TERMINE (${events.length}):</div>${evHtml || "<div>Keine</div>"}<div style="color:var(--bright); margin:6px 0 4px;">E-MAILS (${emails.length}):</div>${mailHtml || "<div>Keine</div>"}`;
+      const list = document.getElementById("mailList");
+      document.getElementById("unreadCount").textContent = String(emails.length);
+      if (!emails.length) {
+        list.innerHTML = `<div class="mail-item"><div class="mail-from">Posteingang leer</div><div class="mail-subj">Keine ungelesenen E-Mails gefunden.</div></div>`;
+        return;
+      }
+      list.innerHTML = emails.map(m => `
+        <div class="mail-item">
+          <div class="mail-from">${escapeHtml(m.from)}</div>
+          <div class="mail-subj">${escapeHtml(m.subject)}</div>
+        </div>
+      `).join("");
     }
     renderSideSummary();
-
-    function addLog(text) {
-      const box = document.getElementById("logBox");
-      const div = document.createElement("div");
-      div.className = "log-line";
-      div.textContent = `${new Date().toLocaleTimeString("de-DE")} ${text}`;
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-    }
-    addLog("CALL LINK INITIALIZED");
 
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     }
 
-    // 3D Particle Sphere
-    const canvas = document.getElementById("canvas3d");
-    const ctx = canvas.getContext("2d");
-    let rotX = 0.45, rotY = 0.45, isDragging = false, prevX = 0, prevY = 0;
-    const particles = [];
-    for (let i = 0; i < 1100; i++) {
-      const u = Math.random(), v = Math.random();
-      const theta = u * Math.PI * 2;
-      const phi = Math.acos(2 * v - 1);
-      particles.push({
-        x: Math.sin(phi) * Math.cos(theta),
-        y: Math.sin(phi) * Math.sin(theta),
-        z: Math.cos(phi),
-        phase: Math.random() * Math.PI * 2,
-        size: 0.7 + Math.random() * 1.3
-      });
+    function setTranscript(text) {
+      document.getElementById("transcript").textContent = text;
     }
 
-    function resize3d() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
-    window.addEventListener("resize", resize3d);
-    resize3d();
-
-    canvas.addEventListener("pointerdown", e => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
-    window.addEventListener("pointermove", e => {
-      if (!isDragging) return;
-      rotY += (e.clientX - prevX) * 0.006;
-      rotX += (e.clientY - prevY) * 0.006;
-      prevX = e.clientX; prevY = e.clientY;
-    });
-    window.addEventListener("pointerup", () => { isDragging = false; });
-
-    function drawSphere() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const cx = canvas.width / 2, cy = canvas.height / 2;
-
-      if (isSpeaking) speechPhase += 0.3;
-      const voiceOpen = isSpeaking
-        ? (0.2 + Math.abs(Math.sin(speechPhase)) * 0.44 + Math.abs(Math.cos(speechPhase * 1.8)) * 0.16)
-        : (Math.sin(Date.now() * 0.002) * 0.02);
-      const baseR = Math.min(canvas.width, canvas.height) * 0.21 * (1 + voiceOpen * 0.35);
-
-      ctx.strokeStyle = isSpeaking ? "rgba(56, 232, 255, 0.6)" : "rgba(56, 189, 248, 0.24)";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.arc(cx, cy, baseR * 1.35, 0, Math.PI * 2); ctx.stroke();
-
-      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-
-      particles.forEach(p => {
-        const radialSpread = 1 + voiceOpen * (0.26 + 0.24 * Math.sin(speechPhase + p.phase));
-        let px3 = p.x * radialSpread, py3 = p.y * radialSpread, pz3 = p.z * radialSpread;
-        let x1 = px3 * cosY - pz3 * sinY, z1 = px3 * sinY + pz3 * cosY;
-        let y1 = py3 * cosX - z1 * sinX, z2 = py3 * sinX + z1 * cosX;
-        const persp = 360 / (360 + z2 * baseR);
-        const sx = cx + x1 * baseR * persp;
-        const sy = cy + y1 * baseR * persp;
-        const alpha = Math.max(0.15, (z2 + 1.3) / 2.4);
-
-        ctx.fillStyle = isSpeaking ? `rgba(56, 232, 255, ${alpha})` : `rgba(56, 189, 248, ${alpha * 0.85})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, p.size * persp, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      if (!isDragging) rotY += isSpeaking ? 0.015 : 0.0025;
-      requestAnimationFrame(drawSphere);
-    }
-    drawSphere();
-
-    // Radar
-    const rCanvas = document.getElementById("radarCanvas");
-    const rCtx = rCanvas.getContext("2d");
-    function drawRadar() {
-      rCtx.clearRect(0, 0, 96, 96);
-      rCtx.strokeStyle = "rgba(56, 189, 248, 0.35)";
-      rCtx.beginPath(); rCtx.arc(48, 48, 40, 0, Math.PI * 2); rCtx.stroke();
-      rCtx.beginPath(); rCtx.arc(48, 48, 20, 0, Math.PI * 2); rCtx.stroke();
-      const ang = Date.now() * 0.003;
-      rCtx.strokeStyle = "#38e8ff";
-      rCtx.beginPath(); rCtx.moveTo(48, 48); rCtx.lineTo(48 + Math.cos(ang) * 40, 48 + Math.sin(ang) * 40); rCtx.stroke();
-      requestAnimationFrame(drawRadar);
-    }
-    drawRadar();
-
-    // Clock
-    setInterval(() => {
-      const n = new Date();
-      const cs = String(Math.floor(n.getMilliseconds() / 10)).padStart(2, "0");
-      document.getElementById("clockTime").textContent = `${n.toLocaleTimeString("de-DE")}.${cs}`;
-    }, 50);
-
-    // Satzweise Browser-Sprachausgabe (sehr stabil auf Safari/iPad/Chrome)
-    function speakBrowserChunks(text, onDone) {
-      if (!("speechSynthesis" in window)) {
-        if (onDone) onDone();
-        return;
-      }
-      loadVoices();
+    function speakText(text) {
+      targetAmplitude = 0.85;
+      document.getElementById("audioMode").textContent = "TTS";
+      if (!("speechSynthesis" in window)) return;
       window.speechSynthesis.cancel();
-
-      const chunks = text
-        .replace(/\s+/g, " ")
-        .match(/[^.!?]+[.!?]?/g)
-        ?.map(s => s.trim())
-        .filter(Boolean) || [text];
-
-      const deVoice = availableVoices.find(v => v.lang.toLowerCase().startsWith("de"));
-      let idx = 0;
-
-      function nextChunk() {
-        if (idx >= chunks.length) {
-          if (onDone) onDone();
-          return;
-        }
-        const utter = new SpeechSynthesisUtterance(chunks[idx++]);
-        utter.lang = "de-DE";
-        utter.rate = 1.02;
-        if (deVoice) utter.voice = deVoice;
-        utter.onend = nextChunk;
-        utter.onerror = nextChunk;
-        try {
-          window.speechSynthesis.speak(utter);
-        } catch {
-          nextChunk();
-        }
-      }
-      nextChunk();
-    }
-
-    async function speakOut(text) {
-      audioUnlocked = true;
-      isSpeaking = true;
-      document.getElementById("ttsBadge").textContent = "VOICE: SPEAKING";
-
-      const finishSpeech = () => {
-        isSpeaking = false;
-        document.getElementById("ttsBadge").textContent = "VOICE: READY";
-        if (callActive) {
-          startMicOnce(true);
-        }
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "de-DE";
+      utter.onend = () => {
+        targetAmplitude = 0;
+        document.getElementById("audioMode").textContent = callMode ? "Call-Idle" : "Idle";
       };
-
-      if (cfg.fishKey) {
-        try {
-          const payload = { text, format: "mp3" };
-          if (cfg.fishVoiceId) payload.reference_id = cfg.fishVoiceId;
-          const res = await fetch("https://api.fish.audio/v1/tts", {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${cfg.fishKey}`,
-              "Content-Type": "application/json",
-              "model": "s3-pro-free"
-            },
-            body: JSON.stringify(payload)
-          });
-          if (!res.ok) throw new Error(`Fish HTTP ${res.status}`);
-          const url = URL.createObjectURL(await res.blob());
-          const audio = new Audio(url);
-          audio.onended = () => { URL.revokeObjectURL(url); finishSpeech(); };
-          audio.onerror = () => { URL.revokeObjectURL(url); speakBrowserChunks(text, finishSpeech); };
-          await audio.play();
-          return;
-        } catch (err) {
-          addLog("FISH FALLBACK -> BROWSER VOICE: " + err.message);
-        }
-      }
-
-      speakBrowserChunks(text, finishSpeech);
+      window.speechSynthesis.speak(utter);
     }
 
     function replyJarvis(text) {
-      document.getElementById("voiceStatus").textContent = "Jarvis: " + text;
-      addLog("JARVIS: " + text);
-      speakOut(text);
+      setTranscript("J.A.R.V.I.S.: " + text);
+      speakText(text);
     }
 
-    function toggleCallMode() {
-      audioUnlocked = true;
-      callActive = !callActive;
-      const btn = document.getElementById("callBtn");
-      const badge = document.getElementById("callBadge");
-      if (callActive) {
-        btn.classList.add("call-on");
-        btn.textContent = "📵 Anruf beenden";
-        badge.textContent = "CALL: LIVE";
-        badge.classList.add("live");
-        document.getElementById("modeVal").textContent = "CALL LIVE";
-        replyJarvis("Verbindung steht. Ich höre dir zu.");
-      } else {
-        btn.classList.remove("call-on");
-        btn.textContent = "📞 Anruf starten";
-        badge.textContent = "CALL: OFF";
-        badge.classList.remove("live");
-        document.getElementById("modeVal").textContent = "STANDBY";
-        if (rec && listening) {
-          try { rec.stop(); } catch {}
-        }
-        if ("speechSynthesis" in window) {
-          try { window.speechSynthesis.cancel(); } catch {}
-        }
-        isSpeaking = false;
-        document.getElementById("ttsBadge").textContent = "VOICE: READY";
+    // --- Gmail OAuth & API ---
+    function connectGmail() {
+      if (!window.google?.accounts?.oauth2) {
+        replyJarvis("Google-Login lädt noch. Versuche es in zwei Sekunden erneut.");
+        return;
       }
+      if (!gmailTokenClient) {
+        gmailTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GMAIL_CLIENT_ID,
+          scope: "https://www.googleapis.com/auth/gmail.readonly",
+          callback: async (tokenResponse) => {
+            if (tokenResponse.error) {
+              replyJarvis("Gmail-Login fehlgeschlagen: " + tokenResponse.error);
+              return;
+            }
+            gmailAccessToken = tokenResponse.access_token;
+            document.getElementById("authState").textContent = "Gmail: Verbunden";
+            document.getElementById("gmailBtn").textContent = "✉️ Gmail OK";
+            document.getElementById("gmailBtn").classList.add("active");
+            await fetchLatestEmails();
+          }
+        });
+      }
+      gmailTokenClient.requestAccessToken({ prompt: gmailAccessToken ? "" : "consent" });
     }
 
-    async function handleCommand(raw) {
-      const text = raw.trim();
-      if (!text) return;
-      addLog("DU: " + text);
-
-      const lower = text.toLowerCase();
-      const checksMail = lower.includes("e-mail") || lower.includes("email") || lower.includes("mail") || lower.includes("postfach");
-      const checksCal = lower.includes("kalender") || lower.includes("termin");
-
-      if ((checksMail || checksCal) && !cfg.llmKey) {
-        const parts = [];
-        if (checksMail) {
-          parts.push(emails.length ? `Du hast ${emails.length} Nachrichten: ${emails.map(m => `${m.from} (${m.subject})`).join(", ")}.` : "Keine neuen E-Mails.");
-        }
-        if (checksCal) {
-          parts.push(events.length ? `Im Kalender stehen: ${events.map(e => `${e.time} Uhr ${e.title}`).join(", ")}.` : "Keine Termine eingetragen.");
-        }
-        replyJarvis(parts.join(" "));
-        return;
-      }
-
-      if (!cfg.llmKey) {
-        replyJarvis("Kein KI-Key hinterlegt. Tippe oben auf API und Stimme, um deinen kostenlosen Groq- oder Gemini-Key einzutragen.");
-        return;
-      }
-
-      const sys = `Du bist J.A.R.V.I.S. in einem Telefonat. Antworte natürlich, kurz und gesprochen klingend auf Deutsch (ohne Markdown-Sterne oder Aufzählungszeichen, damit es sich gut vorlesen lässt).
-Aktuelle Uhrzeit: ${new Date().toLocaleTimeString("de-DE")}.
-Kalender: ${JSON.stringify(events)}.
-E-Mails: ${JSON.stringify(emails)}.
-Wenn der Nutzer einen Termin anlegt, hänge am Ende exakt an: ACTION_EVENT:{"title":"...","time":"HH:MM"}`;
-
+    async function fetchLatestEmails() {
+      if (!gmailAccessToken) return;
       try {
-        let answer = "";
-        if (cfg.provider === "groq") {
-          const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Authorization": `Bearer ${cfg.llmKey}` },
-            body: JSON.stringify({
-              model: "openai/gpt-oss-120b",
-              messages: [{ role: "system", content: sys }, { role: "user", content: text }],
-              temperature: 0.6
-            })
-          });
-          const d = await r.json();
-          if (d.error) throw new Error(d.error.message);
-          answer = d.choices[0].message.content;
-        } else {
-          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cfg.llmKey)}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ contents: [{ parts: [{ text: `${sys}\n\n${text}` }] }] })
-          });
-          const d = await r.json();
-          if (d.error) throw new Error(d.error.message);
-          answer = d.candidates[0].content.parts[0].text;
+        const listRes = await fetch(
+          "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=is:unread",
+          { headers: { Authorization: `Bearer ${gmailAccessToken}` } }
+        );
+        const listData = await listRes.json();
+        const ids = (listData.messages || []).map(m => m.id);
+
+        if (!ids.length) {
+          emails = [];
+          localStorage.setItem(MAIL_KEY, JSON.stringify(emails));
+          renderSideSummary();
+          replyJarvis("Du hast aktuell keine ungelesenen E-Mails.");
+          return;
         }
 
-        const m = answer.match(/ACTION_EVENT:\s*(\{.*?\})/);
-        if (m) {
-          try {
-            const p = JSON.parse(m[1]);
-            events.push({ title: p.title || "Termin", time: p.time || "17:00" });
-            localStorage.setItem(EVT_KEY, JSON.stringify(events));
-            renderSideSummary();
-          } catch {}
-          answer = answer.replace(/ACTION_EVENT:\s*\{.*?\}/g, "").trim();
-        }
+        const details = await Promise.all(
+          ids.map(async (id) => {
+            const r = await fetch(
+              `https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`,
+              { headers: { Authorization: `Bearer ${gmailAccessToken}` } }
+            );
+            const d = await r.json();
+            const headers = d.payload?.headers || [];
+            const fromRaw = headers.find(h => h.name === "From")?.value || "Unbekannt";
+            const subject = headers.find(h => h.name === "Subject")?.value || "Ohne Betreff";
+            const from = fromRaw.replace(/<.*>/, "").replace(/"/g, "").trim() || fromRaw;
+            return { from, subject, unread: true };
+          })
+        );
 
-        replyJarvis(answer);
+        emails = details;
+        localStorage.setItem(MAIL_KEY, JSON.stringify(emails));
+        renderSideSummary();
+        replyJarvis(`Ich habe ${emails.length} ungelesene E-Mails geladen. Zuletzt von ${emails[0].from}: ${emails[0].subject}.`);
       } catch (err) {
-        replyJarvis("Es gab ein Problem mit der KI-Verbindung: " + err.message);
+        replyJarvis("Konnte E-Mails nicht laden: " + err.message);
       }
     }
 
-    function onSubmit(e) {
-      e.preventDefault();
-      audioUnlocked = true;
-      loadVoices();
-      const inp = document.getElementById("cmdInput");
-      handleCommand(inp.value);
-      inp.value = "";
-    }
-
-    let rec, listening = false;
-    function startMicOnce(fromCallAuto = false) {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        if (!fromCallAuto) {
-          replyJarvis("Spracherkennung ist hier im Browser nicht verfügbar. Nutze gerne das Textfeld unten – ich antworte dir trotzdem per Stimme.");
-        }
-        return;
-      }
-      if (!rec) {
-        rec = new SR();
-        rec.lang = "de-DE";
-        rec.interimResults = false;
-        rec.onresult = e => {
-          const spoken = e.results[0][0].transcript;
-          handleCommand(spoken);
-        };
-        rec.onend = () => {
-          listening = false;
-          document.getElementById("micBadge").textContent = "[ STANDBY ]";
-        };
-        rec.onerror = () => {
-          listening = false;
-          document.getElementById("micBadge").textContent = "[ STANDBY ]";
-        };
-      }
-      if (!listening) {
-        try {
-          listening = true;
-          document.getElementById("micBadge").textContent = "[ LISTENING ]";
-          document.getElementById("voiceStatus").textContent = "Höre zu...";
-          rec.start();
-        } catch {
-          listening = false;
-        }
-      }
+    // --- Call Mode & Spracheingabe ---
+    function toggleCallMode() {
+      callMode = !callMode;
+      const btn = document.getElementById("callBtn");
+      btn.classList.toggle("active", callMode);
+      btn.textContent = callMode ? "📵 Beenden" : "📞 Anruf starten";
+      document.getElementById("callOverlay").textContent = callMode
+        ? "AKTIVER ANRUF · LIVE-MODUS"
+        : "STANDBY · SPHÄRE INTERAKTIV";
+      replyJarvis(callMode ? "Leitung steht. Wie kann ich helfen?" : "Anruf beendet.");
     }
 
     function toggleMic() {
-      audioUnlocked = true;
-      loadVoices();
-      if (listening && rec) {
-        try { rec.stop(); } catch {}
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        replyJarvis("Spracherkennung wird in diesem Browser nicht unterstützt.");
         return;
       }
-      startMicOnce(false);
+      if (listening) {
+        recognition?.stop();
+        return;
+      }
+      recognition = new SR();
+      recognition.lang = "de-DE";
+      recognition.onstart = () => {
+        listening = true;
+        document.getElementById("micBtn").classList.add("active");
+        setTranscript("Ich höre zu...");
+      };
+      recognition.onresult = (e) => {
+        const text = e.results[0][0].transcript;
+        document.getElementById("promptInput").value = text;
+        sendPrompt();
+      };
+      recognition.onend = () => {
+        listening = false;
+        document.getElementById("micBtn").classList.remove("active");
+      };
+      recognition.start();
     }
 
+    // --- LLM-Antwort mit Mail-Kontext ---
+    function getKeys() {
+      return JSON.parse(localStorage.getItem(KEYS_STORAGE) || "{}");
+    }
+
+    async function sendPrompt() {
+      const input = document.getElementById("promptInput");
+      const query = input.value.trim();
+      if (!query) return;
+      input.value = "";
+      setTranscript("Du: " + query);
+
+      const mailContext = emails.length
+        ? emails.map((m, i) => `${i + 1}. ${m.from}: ${m.subject}`).join(" | ")
+        : "Keine geladenen E-Mails.";
+
+      const keys = getKeys();
+
+      try {
+        if (keys.gemini) {
+          document.getElementById("llmMode").textContent = "Gemini";
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(keys.gemini)}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [{
+                    text: `Du bist J.A.R.V.I.S., antworte kurz und präzise auf Deutsch. Ungelesene Mails: ${mailContext}. Frage: ${query}`
+                  }]
+                }]
+              })
+            }
+          );
+          const data = await res.json();
+          const answer = data.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (answer) return replyJarvis(answer);
+        }
+
+        if (keys.groq) {
+          document.getElementById("llmMode").textContent = "Groq";
+          const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${keys.groq}`
+            },
+            body: JSON.stringify({
+              model: "llama-3.3-70b-versatile",
+              messages: [
+                { role: "system", content: `Du bist J.A.R.V.I.S. Ungelesene Mails: ${mailContext}` },
+                { role: "user", content: query }
+              ]
+            })
+          });
+          const data = await res.json();
+          const answer = data.choices?.[0]?.message?.content;
+          if (answer) return replyJarvis(answer);
+        }
+      } catch (err) {
+        replyJarvis("API-Fehler: " + err.message);
+        return;
+      }
+
+      if (/mail|mails|e-mail|postfach|ungelesen/i.test(query)) {
+        if (!emails.length) return replyJarvis("Es sind noch keine E-Mails geladen. Verbinde zuerst Gmail.");
+        return replyJarvis(`Du hast ${emails.length} ungelesene Mails: ` + emails.map(m => `${m.from} (${m.subject})`).join(", "));
+      }
+      replyJarvis("Lokalmodus aktiv: Hinterlege unter Keys einen Gemini- oder Groq-Schlüssel für freie Antworten.");
+    }
+
+    // --- Keys-Modal ---
     function openSettings() {
-      document.getElementById("provider").value = cfg.provider;
-      document.getElementById("llmKey").value = cfg.llmKey;
-      document.getElementById("fishKey").value = cfg.fishKey;
-      document.getElementById("fishVoiceId").value = cfg.fishVoiceId;
+      const k = getKeys();
+      document.getElementById("groqKeyInput").value = k.groq || "";
+      document.getElementById("geminiKeyInput").value = k.gemini || "";
+      document.getElementById("fishKeyInput").value = k.fish || "";
       document.getElementById("settingsModal").classList.add("open");
     }
-    function closeSettings() { document.getElementById("settingsModal").classList.remove("open"); }
+    function closeSettings() {
+      document.getElementById("settingsModal").classList.remove("open");
+    }
     function saveSettings() {
-      cfg = {
-        provider: document.getElementById("provider").value,
-        llmKey: document.getElementById("llmKey").value.trim(),
-        fishKey: document.getElementById("fishKey").value.trim(),
-        fishVoiceId: document.getElementById("fishVoiceId").value.trim()
-      };
-      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-      updateEngineLabel();
+      localStorage.setItem(KEYS_STORAGE, JSON.stringify({
+        groq: document.getElementById("groqKeyInput").value.trim(),
+        gemini: document.getElementById("geminiKeyInput").value.trim(),
+        fish: document.getElementById("fishKeyInput").value.trim()
+      }));
       closeSettings();
-      replyJarvis("Einstellungen gespeichert.");
+      replyJarvis("Schlüssel lokal gespeichert.");
     }
   </script>
 </body>
