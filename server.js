@@ -39,6 +39,14 @@ const ALLOWED_AUDIO_MIMES = new Set([
   'audio/m4a',
   'audio/x-m4a',
 ]);
+const ALLOWED_IMAGE_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+]);
 
 // Load public Firebase web configuration
 function loadFirebaseConfig() {
@@ -287,6 +295,11 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    groqConfigured: Boolean(process.env.GROQ_API_KEY),
+    openRouterConfigured: Boolean(process.env.OPENROUTER_API_KEY),
+    localLlmConfigured: Boolean(process.env.LOCAL_LLM_URL),
+    fishAudioConfigured: Boolean(process.env.FISH_AUDIO_API_KEY),
+    fishVoiceIdConfigured: Boolean(process.env.FISH_AUDIO_VOICE_ID),
     mapsConfigured: Boolean(process.env.VITE_GOOGLE_MAPS_API_KEY),
   });
 });
@@ -765,16 +778,531 @@ function extractCitations(interaction) {
   return sources.slice(0, 5);
 }
 
-app.post('/api/chat', async (req, res) => {
+async function executeJarvisTool(name, args, ctx) {
+  const {
+    token,
+    safeTz,
+    pendingActions,
+    toolLogs,
+    lastDataUpdated,
+  } = ctx;
+
+  try {
+    if (name === 'check_emails') {
+      ctx.displayPanel = 'emails';
+      if (!token) {
+        ctx.workspaceNeedsAuth = true;
+        return { error: 'Google nicht verbunden. Nutzer muss sich zuerst mit Google anmelden.' };
+      }
+      const emails = await fetchEmails(token, args.maxResults || 8, args.query || '');
+      lastDataUpdated.emails = true;
+      toolLogs.push(`Gmail geprüft (${emails.length} Nachrichten)`);
+      return { emails };
+    }
+    if (name === 'read_email') {
+      ctx.displayPanel = 'emails';
+      if (!token) {
+        ctx.workspaceNeedsAuth = true;
+        return { error: 'Google nicht verbunden.' };
+      }
+      const email = await fetchEmailDetail(token, args.id);
+      toolLogs.push(`E-Mail gelesen: ${email.subject}`);
+      return { email };
+    }
+    if (name === 'check_calendar') {
+      ctx.displayPanel = 'calendar';
+      if (!token) {
+        ctx.workspaceNeedsAuth = true;
+        return { error: 'Google nicht verbunden.' };
+      }
+      const events = await fetchCalendarEvents(token, args.daysAhead || 7);
+      lastDataUpdated.calendar = true;
+      toolLogs.push(`Kalender geprüft (${events.length} Termine)`);
+      return { events };
+    }
+    if (name === 'check_tasks') {
+      ctx.displayPanel = 'tasks';
+      if (!token) {
+        ctx.workspaceNeedsAuth = true;
+        return { error: 'Google nicht verbunden.' };
+      }
+      const tasksData = await fetchTasks(token);
+      lastDataUpdated.tasks = true;
+      toolLogs.push(`Aufgaben geprüft (${tasksData.items.filter((t) => !t.completed).length} offen)`);
+      return tasksData;
+    }
+    if (name === 'propose_calendar_event') {
+      const action = {
+        id: `cal_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: 'create_calendar_event',
+        title: String(args.title || 'Termin').slice(0, 200),
+        startIso: String(args.startIso || ''),
+        endIso: String(args.endIso || ''),
+        location: String(args.location || '').slice(0, 200),
+        description: String(args.description || '').slice(0, 800),
+        timezone: safeTz,
+      };
+      pendingActions.push(action);
+      toolLogs.push(`Termin vorbereitet: ${action.title}`);
+      return { status: 'awaiting_user_confirmation', action };
+    }
+    if (name === 'propose_create_task') {
+      const action = {
+        id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: 'create_task',
+        title: String(args.title || 'Aufgabe').slice(0, 250),
+        notes: String(args.notes || '').slice(0, 800),
+        due: args.due ? String(args.due) : '',
+      };
+      pendingActions.push(action);
+      toolLogs.push(`Aufgabe vorbereitet: ${action.title}`);
+      return { status: 'awaiting_user_confirmation', action };
+    }
+    if (name === 'propose_complete_task') {
+      const action = {
+        id: `done_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: 'complete_task',
+        taskId: String(args.taskId || ''),
+        listId: String(args.listId || '@default'),
+        title: String(args.title || 'Aufgabe').slice(0, 250),
+      };
+      pendingActions.push(action);
+      toolLogs.push(`Erledigung vorbereitet: ${action.title}`);
+      return { status: 'awaiting_user_confirmation', action };
+    }
+    if (name === 'prepare_whatsapp_message') {
+      ctx.displayPanel = 'whatsapp';
+      const rawPhone = String(args.phoneNumber || '').replace(/[^0-9]/g, '');
+      const msgText = String(args.message || '').slice(0, 1500);
+      const recipientName = String(args.recipientName || 'Kontakt').slice(0, 80);
+      const waUrl = rawPhone
+        ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(msgText)}`
+        : `https://wa.me/?text=${encodeURIComponent(msgText)}`;
+      const action = {
+        id: `wa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        type: 'whatsapp_draft',
+        recipientName,
+        phoneNumber: rawPhone,
+        message: msgText,
+        url: waUrl,
+      };
+      pendingActions.push(action);
+      toolLogs.push(`WhatsApp-Entwurf für ${recipientName}`);
+      return { status: 'draft_ready', recipientName, note: 'Nutzer kann den Entwurf direkt in WhatsApp öffnen.' };
+    }
+    if (name === 'open_panel') {
+      const allowedPanels = new Set(['standby', 'emails', 'calendar', 'tasks', 'whatsapp', 'photos', 'voice', 'map']);
+      const p = String(args.panel || 'standby').toLowerCase();
+      ctx.displayPanel = allowedPanels.has(p) ? p : 'standby';
+      toolLogs.push(`Ansicht: ${ctx.displayPanel}`);
+      return { status: 'panel_opened', panel: ctx.displayPanel };
+    }
+    if (name === 'open_map') {
+      ctx.displayPanel = 'map';
+      const q = String(args.query || '').trim();
+      try {
+        const found = await geocodeAddress(q);
+        if (found) {
+          if (Number.isFinite(Number(args.zoom))) {
+            found.zoom = Math.max(3, Math.min(19, Math.round(Number(args.zoom))));
+          }
+          ctx.mapTarget = found;
+          toolLogs.push(`Karte geöffnet: ${found.formattedAddress}`);
+          return { status: 'map_ready', location: found.formattedAddress, lat: found.lat, lng: found.lng };
+        }
+        return { status: 'not_found', message: `Kein Ort für „${q}“ gefunden.` };
+      } catch (geoErr) {
+        if (geoErr?.code === 'QUOTA_EXCEEDED' || geoErr?.status === 429) {
+          ctx.mapsQuotaExceeded = true;
+          return { error: 'Google Maps Plattform-Limit vorübergehend erreicht.' };
+        }
+        return { error: geoErr?.message || 'Ortssuche fehlgeschlagen.' };
+      }
+    }
+    return { error: `Unbekanntes Tool: ${name}` };
+  } catch (toolErr) {
+    if (toolErr?.status === 401) {
+      ctx.workspaceNeedsAuth = true;
+      return { error: 'Google-Sitzung abgelaufen (401). Bitte neu anmelden.' };
+    }
+    return { error: toolErr?.message || 'Tool-Fehler' };
+  }
+}
+
+const GROQ_TOOLS = JARVIS_TOOLS
+  .filter((t) => t.type === 'function')
+  .map((t) => ({
+    type: 'function',
+    function: {
+      name: t.name,
+      description: t.description,
+      parameters: t.parameters,
+    },
+  }));
+
+function buildOpenAiMessages(message, history, systemInstruction, imagePayload) {
+  const messages = [{ role: 'system', content: systemInstruction }];
+  if (Array.isArray(history)) {
+    for (const item of history.slice(-8)) {
+      if (item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string' && item.text.trim()) {
+        messages.push({ role: item.role, content: item.text.slice(0, 1500) });
+      }
+    }
+  }
+  const cleanText = message.trim().slice(0, 3000);
+  if (imagePayload?.base64) {
+    messages.push({
+      role: 'user',
+      content: [
+        { type: 'text', text: cleanText },
+        {
+          type: 'image_url',
+          image_url: { url: `data:${imagePayload.mimeType};base64,${imagePayload.base64}` },
+        },
+      ],
+    });
+  } else {
+    messages.push({ role: 'user', content: cleanText });
+  }
+  return messages;
+}
+
+async function runOpenAiCompatibleChat({ endpoint, apiKey, extraHeaders = {}, models, message, history, systemInstruction, imagePayload, ctx }) {
+  for (let mIdx = 0; mIdx < models.length; mIdx++) {
+    const modelName = models[mIdx];
+    let useTools = true;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const messages = buildOpenAiMessages(message, history, systemInstruction, imagePayload);
+      let finalText = '';
+      let retryWithoutTools = false;
+      let retryNextModel = false;
+
+      for (let round = 0; round < 4; round++) {
+        const body = {
+          model: modelName,
+          messages,
+          temperature: 0.4,
+        };
+        if (useTools) {
+          body.tools = GROQ_TOOLS;
+          body.tool_choice = 'auto';
+        }
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+            'Content-Type': 'application/json',
+            ...extraHeaders,
+          },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(20000),
+        });
+
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok) {
+          const errMsg = String(data?.error?.message || '');
+          const isModelNotFound =
+            resp.status === 404 ||
+            data?.error?.code === 'model_not_found' ||
+            /does not exist|not have access|model.*not found/i.test(errMsg);
+          if (isModelNotFound && mIdx < models.length - 1) {
+            retryNextModel = true;
+            break;
+          }
+          if (useTools && (resp.status === 400 || resp.status === 422)) {
+            useTools = false;
+            retryWithoutTools = true;
+            break;
+          }
+          if (resp.status === 429 && mIdx < models.length - 1) {
+            retryNextModel = true;
+            break;
+          }
+          const err = new Error(errMsg || `KI HTTP ${resp.status}`);
+          err.status = resp.status;
+          throw err;
+        }
+
+        const msg = data?.choices?.[0]?.message;
+        if (!msg) break;
+        const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+
+        if (toolCalls.length === 0) {
+          finalText = String(msg.content || '').trim();
+          break;
+        }
+
+        messages.push({
+          role: 'assistant',
+          content: msg.content ? String(msg.content) : '',
+          tool_calls: toolCalls,
+        });
+
+        for (const tc of toolCalls) {
+          let args = {};
+          try {
+            args = tc?.function?.arguments ? JSON.parse(tc.function.arguments) : {};
+          } catch {
+            args = {};
+          }
+          const output = await executeJarvisTool(tc?.function?.name || '', args, ctx);
+          messages.push({
+            role: 'tool',
+            tool_call_id: tc.id,
+            content: typeof output === 'string' ? output : JSON.stringify(output || {}),
+          });
+        }
+      }
+
+      if (retryWithoutTools) continue;
+      if (retryNextModel) break;
+      return finalText;
+    }
+  }
+  const err = new Error('Alle Modelle dieses Anbieters sind aktuell ausgelastet.');
+  err.status = 429;
+  throw err;
+}
+
+let groqModelsCache = { ts: 0, ids: [] };
+async function getLiveGroqChatModels(groqKey) {
+  if (Date.now() - groqModelsCache.ts < 5 * 60 * 1000 && groqModelsCache.ids.length > 0) {
+    return groqModelsCache.ids;
+  }
+  try {
+    const r = await fetch('https://api.groq.com/openai/v1/models', {
+      headers: { Authorization: `Bearer ${groqKey}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!r.ok) return [];
+    const data = await r.json().catch(() => null);
+    const ids = (data?.data || [])
+      .map((m) => String(m?.id || ''))
+      .filter((id) => id && !/whisper|orpheus|tts|guard|distil/i.test(id));
+    if (ids.length > 0) groqModelsCache = { ts: Date.now(), ids };
+    return ids;
+  } catch {
+    return [];
+  }
+}
+
+async function runGroqChat(message, history, systemInstruction, imagePayload, ctx) {
+  const groqKey = process.env.GROQ_API_KEY || '';
+  if (!groqKey) {
+    const err = new Error('GROQ_API_KEY fehlt.');
+    err.status = 503;
+    throw err;
+  }
+  const liveIds = await getLiveGroqChatModels(groqKey);
+  const preferredText = [
+    'openai/gpt-oss-120b',
+    'llama-3.3-70b-versatile',
+    'meta-llama/llama-4-scout-17b-16e-instruct',
+    'openai/gpt-oss-20b',
+    'llama-3.1-8b-instant',
+  ];
+  const preferredVision = [
+    'meta-llama/llama-4-scout-17b-16e-instruct',
+    'meta-llama/llama-4-maverick-17b-128e-instruct',
+  ];
+  const baseList = imagePayload?.base64 ? preferredVision : preferredText;
+  const models = liveIds.length > 0
+    ? [
+        ...baseList.filter((m) => liveIds.includes(m)),
+        ...liveIds.filter((m) => !baseList.includes(m)).slice(0, 3),
+      ]
+    : baseList;
+  const finalModels = models.length > 0 ? models : baseList;
+
+  return runOpenAiCompatibleChat({
+    endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+    apiKey: groqKey,
+    models: finalModels,
+    message,
+    history,
+    systemInstruction,
+    imagePayload,
+    ctx,
+  });
+}
+
+async function runOpenRouterChat(message, history, systemInstruction, imagePayload, ctx) {
+  const orKey = process.env.OPENROUTER_API_KEY || '';
+  if (!orKey) {
+    const err = new Error('OPENROUTER_API_KEY fehlt.');
+    err.status = 503;
+    throw err;
+  }
+  const primaryModel = String(process.env.OPENROUTER_MODEL || '').trim() || 'openrouter/free';
+  return runOpenAiCompatibleChat({
+    endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+    apiKey: orKey,
+    extraHeaders: { 'X-Title': 'JARVIS Call Link' },
+    models: [primaryModel],
+    message,
+    history,
+    systemInstruction,
+    imagePayload,
+    ctx,
+  });
+}
+
+async function runLocalLlmChat(message, history, systemInstruction, imagePayload, ctx) {
+  const rawUrl = String(process.env.LOCAL_LLM_URL || '').trim();
+  if (!rawUrl) {
+    const err = new Error('LOCAL_LLM_URL fehlt.');
+    err.status = 503;
+    throw err;
+  }
+  let endpoint = 'http://127.0.0.1:11434/v1/chat/completions';
+  try {
+    const parsed = new URL(rawUrl.includes('://') ? rawUrl : `http://${rawUrl}`);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      const base = parsed.toString().replace(/\/+$/, '');
+      endpoint = base.endsWith('/chat/completions')
+        ? base
+        : base.endsWith('/v1')
+          ? `${base}/chat/completions`
+          : `${base}/v1/chat/completions`;
+    }
+  } catch {
+    // use default localhost endpoint
+  }
+  const model = String(process.env.LOCAL_LLM_MODEL || '').trim() || 'llama3.2';
+  try {
+    return await runOpenAiCompatibleChat({
+      endpoint,
+      apiKey: process.env.LOCAL_LLM_API_KEY || '',
+      models: [model],
+      message,
+      history,
+      systemInstruction,
+      imagePayload,
+      ctx,
+    });
+  } catch (err) {
+    const fetchErr = new Error(`Lokale KI nicht erreichbar (${rawUrl}): ${err?.message || 'Verbindungsfehler'}`);
+    fetchErr.status = 502;
+    throw fetchErr;
+  }
+}
+
+async function runGeminiChat(message, history, systemInstruction, imagePayload, ctx) {
   if (!process.env.GEMINI_API_KEY) {
+    const err = new Error('GEMINI_API_KEY fehlt.');
+    err.status = 503;
+    throw err;
+  }
+
+  const conversationItems = [];
+  if (Array.isArray(history)) {
+    for (const item of history.slice(-8)) {
+      if (item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string' && item.text.trim()) {
+        if (item.role === 'user') {
+          conversationItems.push({ type: 'user_input', content: [{ type: 'text', text: item.text.slice(0, 1500) }] });
+        } else {
+          conversationItems.push({ type: 'model_output', content: [{ type: 'text', text: item.text.slice(0, 1500) }] });
+        }
+      }
+    }
+  }
+  const userContent = [];
+  if (imagePayload?.base64) {
+    userContent.push({ type: 'image', mime_type: imagePayload.mimeType, data: imagePayload.base64 });
+  }
+  userContent.push({ type: 'text', text: message.trim().slice(0, 3000) });
+  conversationItems.push({ type: 'user_input', content: userContent });
+
+  const tryWithModel = async (modelName) => {
+    let runningInput = [...conversationItems];
+    let finalText = '';
+    for (let round = 0; round < 4; round++) {
+      const interaction = await ai.interactions.create({
+        model: modelName,
+        input: runningInput,
+        system_instruction: systemInstruction,
+        tools: JARVIS_TOOLS,
+        generation_config: { thinking_level: 'low' },
+        store: false,
+      });
+
+      const sources = extractCitations(interaction);
+      if (sources.length > 0) ctx.latestSources = sources;
+
+      const steps = interaction.steps ?? [];
+      const functionCalls = steps.filter((s) => s.type === 'function_call');
+
+      if (functionCalls.length === 0) {
+        finalText = (interaction.output_text || '').trim();
+        break;
+      }
+
+      const resultSteps = [];
+      for (const call of functionCalls) {
+        const output = await executeJarvisTool(call.name, call.arguments || {}, ctx);
+        resultSteps.push({
+          type: 'function_result',
+          call_id: call.id,
+          name: call.name,
+          result: JSON.stringify(output),
+        });
+      }
+      runningInput = [...runningInput, ...steps, ...resultSteps];
+    }
+    return finalText;
+  };
+
+  const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+  let lastErr = null;
+  for (const m of modelsToTry) {
+    try {
+      return await tryWithModel(m);
+    } catch (err) {
+      lastErr = err;
+      if (Number(err?.status) === 429) continue;
+      throw err;
+    }
+  }
+  throw lastErr;
+}
+
+app.post('/api/chat', async (req, res) => {
+  const hasGroq = Boolean(process.env.GROQ_API_KEY);
+  const hasOpenRouter = Boolean(process.env.OPENROUTER_API_KEY);
+  const hasLocal = Boolean(process.env.LOCAL_LLM_URL);
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+  if (!hasGroq && !hasOpenRouter && !hasGemini && !hasLocal) {
     return res.status(503).json({
-      error: 'GEMINI_API_KEY ist auf dem Server nicht konfiguriert. Bitte prüfe Settings > Secrets.',
+      error: 'Kein KI-Schlüssel konfiguriert. Bitte prüfe Settings > Secrets.',
     });
   }
 
-  const { message, history, timezone, localTime, whatsappContacts, appleEvents } = req.body || {};
+  const {
+    message,
+    history,
+    timezone,
+    localTime,
+    whatsappContacts,
+    appleEvents,
+    aiProvider,
+    imageBase64,
+    imageMimeType,
+    visionMode,
+  } = req.body || {};
   if (!message || typeof message !== 'string' || !message.trim()) {
     return res.status(400).json({ error: 'Nachricht darf nicht leer sein.' });
+  }
+
+  let imagePayload = null;
+  if (typeof imageBase64 === 'string' && imageBase64.length > 0) {
+    if (imageBase64.length > 8_500_000) {
+      return res.status(413).json({ error: 'Kamerabild bzw. Bildschirmaufnahme ist zu groß.' });
+    }
+    const rawMime = typeof imageMimeType === 'string' ? imageMimeType.split(';')[0].trim().toLowerCase() : 'image/jpeg';
+    imagePayload = {
+      base64: imageBase64,
+      mimeType: ALLOWED_IMAGE_MIMES.has(rawMime) ? rawMime : 'image/jpeg',
+    };
   }
 
   const token = getBearerToken(req);
@@ -793,13 +1321,19 @@ app.post('/api/chat', async (req, res) => {
         .join('; ')
     : '';
 
-  const systemInstruction = `Du bist J.A.R.V.I.S., ein hochintelligenter, charmanter, ruhiger und präziser persönlicher KI-Assistent in einem laufenden Sprachgespräch.
+  const visionPrompt = imagePayload
+    ? visionMode === 'screen'
+      ? '\nLIVE-BILDSCHIRM-ANRUF AKTIV: Du siehst im angehängten Bild genau den aktuellen Bildschirm des Nutzers. Erkenne sofort Programme, Webseiten, Text, Buttons oder Fehlermeldungen und antworte direkt und hilfreich darauf!'
+      : '\nLIVE-VIDEOANRUF AKTIV: Du siehst im angehängten Bild das aktuelle Live-Kamerabild des Nutzers. Erkenne sofort Objekte, Text, Dokumente oder Personen/Szenen im Bild und antworte direkt darauf!'
+    : '';
+
+  const systemInstruction = `Du bist J.A.R.V.I.S., ein hochintelligenter, charmanter, ruhiger und präziser persönlicher KI-Assistent in einem laufenden Sprach-, Video- oder Bildschirmgespräch.
 Antworte IMMER auf Deutsch, natürlich und gesprochen klingend — kurz, klar, direkt auf den Punkt (typisch 1 bis 4 flüssige Sätze, außer der Nutzer wünscht eine ausführliche Liste).
 Verwende KEINE Markdown-Sterne (**), keine Rauten (#) und keine Aufzählungszeichen in deiner Antwort, damit sie beim Vorlesen völlig natürlich klingt.
 Aktuelle Ortszeit: ${safeLocalTime} (Zeitzone: ${safeTz}).
 Google Workspace verbunden: ${token ? 'JA (Gmail, Google Calendar und Google Tasks sind live verfügbar)' : 'NEIN (Nutzer ist noch nicht mit Google verbunden)'}.
 Importierte Apple-Kalender-Termine: ${appleCalSummary || 'keine importiert'}.
-Gespeicherte WhatsApp-Kontakte: ${contactsList || 'keine gespeichert'}.
+Gespeicherte WhatsApp-Kontakte: ${contactsList || 'keine gespeichert'}.${visionPrompt}
 
 Wichtige Regeln:
 1. Wenn der Nutzer nach E-Mails, Terminen, Aufgaben oder "alles abchecken" fragt, rufe die entsprechenden Tools sofort auf (check_emails, check_calendar, check_tasks). Das Display öffnet automatisch den passenden Bereich.
@@ -810,295 +1344,226 @@ Wichtige Regeln:
 6. Wenn Google nicht verbunden ist und der Nutzer E-Mails/Kalender/Aufgaben abfragen will, öffne trotzdem das Panel (check_* oder open_panel) und bitte ihn freundlich, sich über den Google-Button im Fenster anzumelden.
 7. Erfinde NIEMALS E-Mails, Termine, WhatsApp-Nachrichten, Wetterwerte, Koordinaten oder Aufgaben!`;
 
-  const conversationItems = [];
-  if (Array.isArray(history)) {
-    for (const item of history.slice(-8)) {
-      if (item && (item.role === 'user' || item.role === 'assistant') && typeof item.text === 'string' && item.text.trim()) {
-        if (item.role === 'user') {
-          conversationItems.push({ type: 'user_input', content: [{ type: 'text', text: item.text.slice(0, 1500) }] });
-        } else {
-          conversationItems.push({ type: 'model_output', content: [{ type: 'text', text: item.text.slice(0, 1500) }] });
-        }
-      }
-    }
-  }
-  conversationItems.push({ type: 'user_input', content: [{ type: 'text', text: message.trim().slice(0, 3000) }] });
+  const ctx = {
+    token,
+    safeTz,
+    pendingActions: [],
+    toolLogs: [],
+    workspaceNeedsAuth: false,
+    lastDataUpdated: { emails: false, calendar: false, tasks: false },
+    latestSources: [],
+    displayPanel: null,
+    mapTarget: null,
+    mapsQuotaExceeded: false,
+  };
 
-  const pendingActions = [];
-  const toolLogs = [];
-  let workspaceNeedsAuth = false;
-  let lastDataUpdated = { emails: false, calendar: false, tasks: false };
-  let latestSources = [];
-  let displayPanel = null;
-  let mapTarget = null;
-  let mapsQuotaExceeded = false;
+  const preferred = typeof aiProvider === 'string' ? aiProvider.toLowerCase() : 'auto';
+  const available = [
+    ...(hasGroq ? ['groq'] : []),
+    ...(hasOpenRouter ? ['openrouter'] : []),
+    ...(hasLocal ? ['local'] : []),
+    ...(hasGemini ? ['gemini'] : []),
+  ];
+  const order = available.includes(preferred)
+    ? [preferred, ...available.filter((p) => p !== preferred)]
+    : available;
 
   try {
-    let runningInput = [...conversationItems];
     let finalText = '';
-    const maxRounds = 4;
+    let usedProvider = order[0] || '';
+    let lastErr = null;
+    const providerErrors = [];
 
-    for (let round = 0; round < maxRounds; round++) {
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
-        input: runningInput,
-        system_instruction: systemInstruction,
-        tools: JARVIS_TOOLS,
-        generation_config: { thinking_level: 'low' },
-        store: false,
-      });
-
-      const sources = extractCitations(interaction);
-      if (sources.length > 0) latestSources = sources;
-
-      const steps = interaction.steps ?? [];
-      const functionCalls = steps.filter((s) => s.type === 'function_call');
-
-      if (functionCalls.length === 0) {
-        finalText = (interaction.output_text || '').trim();
-        break;
-      }
-
-      const resultSteps = [];
-      for (const call of functionCalls) {
-        const args = call.arguments || {};
-        let output = {};
-
-        try {
-          if (call.name === 'check_emails') {
-            displayPanel = 'emails';
-            if (!token) {
-              workspaceNeedsAuth = true;
-              output = { error: 'Google nicht verbunden. Nutzer muss sich zuerst mit Google anmelden.' };
-            } else {
-              const emails = await fetchEmails(token, args.maxResults || 8, args.query || '');
-              lastDataUpdated.emails = true;
-              toolLogs.push(`Gmail geprüft (${emails.length} Nachrichten)`);
-              output = { emails };
-            }
-          } else if (call.name === 'read_email') {
-            displayPanel = 'emails';
-            if (!token) {
-              workspaceNeedsAuth = true;
-              output = { error: 'Google nicht verbunden.' };
-            } else {
-              const email = await fetchEmailDetail(token, args.id);
-              toolLogs.push(`E-Mail gelesen: ${email.subject}`);
-              output = { email };
-            }
-          } else if (call.name === 'check_calendar') {
-            displayPanel = 'calendar';
-            if (!token) {
-              workspaceNeedsAuth = true;
-              output = { error: 'Google nicht verbunden.' };
-            } else {
-              const events = await fetchCalendarEvents(token, args.daysAhead || 7);
-              lastDataUpdated.calendar = true;
-              toolLogs.push(`Kalender geprüft (${events.length} Termine)`);
-              output = { events };
-            }
-          } else if (call.name === 'check_tasks') {
-            displayPanel = 'tasks';
-            if (!token) {
-              workspaceNeedsAuth = true;
-              output = { error: 'Google nicht verbunden.' };
-            } else {
-              const tasksData = await fetchTasks(token);
-              lastDataUpdated.tasks = true;
-              toolLogs.push(`Aufgaben geprüft (${tasksData.items.filter((t) => !t.completed).length} offen)`);
-              output = tasksData;
-            }
-          } else if (call.name === 'propose_calendar_event') {
-            const action = {
-              id: `cal_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-              type: 'create_calendar_event',
-              title: String(args.title || 'Termin').slice(0, 200),
-              startIso: String(args.startIso || ''),
-              endIso: String(args.endIso || ''),
-              location: String(args.location || '').slice(0, 200),
-              description: String(args.description || '').slice(0, 800),
-              timezone: safeTz,
-            };
-            pendingActions.push(action);
-            toolLogs.push(`Termin vorbereitet: ${action.title}`);
-            output = { status: 'awaiting_user_confirmation', action };
-          } else if (call.name === 'propose_create_task') {
-            const action = {
-              id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-              type: 'create_task',
-              title: String(args.title || 'Aufgabe').slice(0, 250),
-              notes: String(args.notes || '').slice(0, 800),
-              due: args.due ? String(args.due) : '',
-            };
-            pendingActions.push(action);
-            toolLogs.push(`Aufgabe vorbereitet: ${action.title}`);
-            output = { status: 'awaiting_user_confirmation', action };
-          } else if (call.name === 'propose_complete_task') {
-            const action = {
-              id: `done_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-              type: 'complete_task',
-              taskId: String(args.taskId || ''),
-              listId: String(args.listId || '@default'),
-              title: String(args.title || 'Aufgabe').slice(0, 250),
-            };
-            pendingActions.push(action);
-            toolLogs.push(`Erledigung vorbereitet: ${action.title}`);
-            output = { status: 'awaiting_user_confirmation', action };
-          } else if (call.name === 'prepare_whatsapp_message') {
-            displayPanel = 'whatsapp';
-            const rawPhone = String(args.phoneNumber || '').replace(/[^0-9]/g, '');
-            const msgText = String(args.message || '').slice(0, 1500);
-            const recipientName = String(args.recipientName || 'Kontakt').slice(0, 80);
-            const waUrl = rawPhone
-              ? `https://wa.me/${rawPhone}?text=${encodeURIComponent(msgText)}`
-              : `https://wa.me/?text=${encodeURIComponent(msgText)}`;
-            const action = {
-              id: `wa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-              type: 'whatsapp_draft',
-              recipientName,
-              phoneNumber: rawPhone,
-              message: msgText,
-              url: waUrl,
-            };
-            pendingActions.push(action);
-            toolLogs.push(`WhatsApp-Entwurf für ${recipientName}`);
-            output = { status: 'draft_ready', recipientName, note: 'Nutzer kann den Entwurf direkt in WhatsApp öffnen.' };
-          } else if (call.name === 'open_panel') {
-            const allowedPanels = new Set(['standby', 'emails', 'calendar', 'tasks', 'whatsapp', 'photos', 'voice', 'map']);
-            const p = String(args.panel || 'standby').toLowerCase();
-            displayPanel = allowedPanels.has(p) ? p : 'standby';
-            toolLogs.push(`Ansicht: ${displayPanel}`);
-            output = { status: 'panel_opened', panel: displayPanel };
-          } else if (call.name === 'open_map') {
-            displayPanel = 'map';
-            const q = String(args.query || '').trim();
-            try {
-              const found = await geocodeAddress(q);
-              if (found) {
-                if (Number.isFinite(Number(args.zoom))) {
-                  found.zoom = Math.max(3, Math.min(19, Math.round(Number(args.zoom))));
-                }
-                mapTarget = found;
-                toolLogs.push(`Karte geöffnet: ${found.formattedAddress}`);
-                output = { status: 'map_ready', location: found.formattedAddress, lat: found.lat, lng: found.lng };
-              } else {
-                output = { status: 'not_found', message: `Kein Ort für „${q}“ gefunden.` };
-              }
-            } catch (geoErr) {
-              if (geoErr?.code === 'QUOTA_EXCEEDED' || geoErr?.status === 429) {
-                mapsQuotaExceeded = true;
-                output = { error: 'Google Maps Plattform-Limit vorübergehend erreicht.' };
-              } else {
-                output = { error: geoErr?.message || 'Ortssuche fehlgeschlagen.' };
-              }
-            }
-          } else {
-            output = { error: `Unbekanntes Tool: ${call.name}` };
-          }
-        } catch (toolErr) {
-          if (toolErr?.status === 401) {
-            workspaceNeedsAuth = true;
-            output = { error: 'Google-Sitzung abgelaufen (401). Bitte neu anmelden.' };
-          } else {
-            output = { error: toolErr?.message || 'Tool-Fehler' };
-          }
+    for (const provider of order) {
+      try {
+        usedProvider = provider;
+        if (provider === 'groq') {
+          finalText = await runGroqChat(message, history, systemInstruction, imagePayload, ctx);
+        } else if (provider === 'openrouter') {
+          finalText = await runOpenRouterChat(message, history, systemInstruction, imagePayload, ctx);
+        } else if (provider === 'local') {
+          finalText = await runLocalLlmChat(message, history, systemInstruction, imagePayload, ctx);
+        } else {
+          finalText = await runGeminiChat(message, history, systemInstruction, imagePayload, ctx);
         }
-
-        resultSteps.push({
-          type: 'function_result',
-          call_id: call.id,
-          name: call.name,
-          result: JSON.stringify(output),
+        lastErr = null;
+        break;
+      } catch (err) {
+        lastErr = err;
+        providerErrors.push({
+          provider,
+          status: Number(err?.status) || 500,
+          message: String(err?.message || 'Fehler').slice(0, 140),
         });
+        console.error(`Chat provider ${provider} error:`, err?.message || err);
       }
-
-      runningInput = [...runningInput, ...steps, ...resultSteps];
     }
 
-    if (!finalText) {
-      finalText = 'Ich habe deine Anfrage bearbeitet.';
+    if (lastErr) {
+      lastErr.providerErrors = providerErrors;
+      throw lastErr;
     }
+    if (!finalText) finalText = 'Ich habe deine Anfrage bearbeitet.';
 
-    // Clean any accidental markdown artifacts for crisp speech output
     const cleanReply = finalText.replace(/\*\*/g, '').replace(/\*/g, '').replace(/^#+\s*/gm, '').trim();
-
     res.json({
       reply: cleanReply,
-      pendingActions,
-      toolLogs,
-      sources: latestSources,
-      workspaceNeedsAuth,
-      lastDataUpdated,
-      displayPanel,
-      mapTarget,
-      mapsQuotaExceeded,
+      provider: usedProvider,
+      pendingActions: ctx.pendingActions,
+      toolLogs: ctx.toolLogs,
+      sources: ctx.latestSources,
+      workspaceNeedsAuth: ctx.workspaceNeedsAuth,
+      lastDataUpdated: ctx.lastDataUpdated,
+      displayPanel: ctx.displayPanel,
+      mapTarget: ctx.mapTarget,
+      mapsQuotaExceeded: ctx.mapsQuotaExceeded,
     });
   } catch (err) {
     console.error('Chat error:', err?.message || err);
+    const details = Array.isArray(err?.providerErrors) ? err.providerErrors : [];
+    const authErr = details.find((d) => d.status === 401 || d.status === 403);
+    if (authErr && details.length > 0 && details.every((d) => d.status === 401 || d.status === 403 || d.status === 429)) {
+      return res.status(authErr.status).json({
+        error: `KI-Schlüssel-Problem bei ${authErr.provider.toUpperCase()}: ${authErr.message}. Bitte prüfe Settings > Secrets.`,
+        details,
+      });
+    }
     const status = Number(err?.status) || 500;
     if (status === 429) {
       return res.status(429).json({
-        error: 'Das KI-Anfragelimit wurde kurzzeitig erreicht. Bitte versuche es gleich erneut.',
+        error: 'Das KI-Anfragelimit wurde kurzzeitig erreicht. Füge optional einen GROQ_API_KEY oder OPENROUTER_API_KEY unter Settings > Secrets hinzu.',
+        details,
       });
     }
-    if (status === 403 || status === 400) {
+    if (status === 403 || status === 400 || status === 401) {
       return res.status(status).json({
-        error: 'Fehler bei der Gemini-API. Bitte prüfe den hinterlegten Schlüssel unter Settings > Secrets.',
+        error: 'Fehler beim KI-Schlüssel. Bitte prüfe deine API-Schlüssel unter Settings > Secrets.',
+        details,
       });
     }
-    res.status(500).json({ error: err?.message || 'Interner Fehler bei der KI-Verarbeitung.' });
+    res.status(500).json({ error: err?.message || 'Interner Fehler bei der KI-Verarbeitung.', details });
   }
 });
 
-// Gemini Natural German Text-to-Speech (WAV output)
-app.post('/api/tts', async (req, res) => {
-  if (!process.env.GEMINI_API_KEY) {
-    return res.status(503).json({ error: 'GEMINI_API_KEY ist auf dem Server nicht konfiguriert.' });
+function extractFishVoiceId(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const urlMatch = trimmed.match(/fish\.audio\/(?:m|model|voice)\/([A-Za-z0-9_-]{8,64})/i);
+  if (urlMatch) return urlMatch[1];
+  return trimmed.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+}
+
+// Fish Audio TTS helper (with s3-pro / s2.1-pro / s2-pro / s1 fallback)
+async function callFishAudioTts(cleanText, fishVoiceId) {
+  const fishKey = process.env.FISH_AUDIO_API_KEY || '';
+  if (!fishKey) return null;
+
+  const cleanRef = extractFishVoiceId(fishVoiceId);
+  const envRef = extractFishVoiceId(process.env.FISH_AUDIO_VOICE_ID || '');
+  const referenceId = cleanRef || envRef;
+
+  for (const modelHeader of ['s3-pro', 's2.1-pro', 's2-pro', 's1']) {
+    const body = {
+      text: cleanText,
+      format: 'mp3',
+    };
+    if (referenceId) body.reference_id = referenceId;
+
+    const resp = await fetch('https://api.fish.audio/v1/tts', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${fishKey}`,
+        'Content-Type': 'application/json',
+        model: modelHeader,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (resp.ok) {
+      const arrayBuf = await resp.arrayBuffer();
+      return Buffer.from(arrayBuf);
+    }
+    const errTxt = await resp.text().catch(() => '');
+    console.error(`Fish Audio TTS (${modelHeader}) HTTP ${resp.status}:`, errTxt.slice(0, 200));
+    if (resp.status === 401 || resp.status === 402 || resp.status === 403 || resp.status === 429) {
+      console.warn(`Fish Audio TTS (${modelHeader}) HTTP ${resp.status}: quota or auth limit reached.`);
+      continue;
+    }
+    if (!resp.ok) {
+      const errTxt = await resp.text().catch(() => '');
+      console.error(`Fish Audio TTS (${modelHeader}) HTTP ${resp.status}:`, errTxt.slice(0, 200));
+    }
   }
-  const { text, voice, voiceStyle } = req.body || {};
+  return null;
+}
+
+// Natural German Text-to-Speech (Fish Audio primary when configured, Gemini TTS fallback)
+app.post('/api/tts', async (req, res) => {
+  const hasFish = Boolean(process.env.FISH_AUDIO_API_KEY);
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+  if (!hasFish && !hasGemini) {
+    return res.status(503).json({ error: 'Kein TTS-Schlüssel konfiguriert (FISH_AUDIO_API_KEY oder GEMINI_API_KEY).' });
+  }
+
+  const { text, voice, voiceStyle, fishVoiceId, ttsProvider } = req.body || {};
   if (!text || typeof text !== 'string' || !text.trim()) {
     return res.status(400).json({ error: 'Text fehlt.' });
+  }
+
+  const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '').slice(0, 1200).trim();
+
+  if (hasFish && ttsProvider !== 'gemini') {
+    try {
+      const mp3Buffer = await callFishAudioTts(cleanText, fishVoiceId);
+      if (mp3Buffer && mp3Buffer.length > 0) {
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Cache-Control', 'no-store');
+        return res.send(mp3Buffer);
+      }
+    } catch (fishErr) {
+      console.error('Fish Audio TTS error:', fishErr?.message || fishErr);
+      if (!hasGemini) {
+        return res.status(Number(fishErr?.status) || 502).json({
+          error: fishErr?.message || 'Fish Audio Sprachausgabe fehlgeschlagen.',
+        });
+      }
+    }
+  }
+
+  if (!hasGemini) {
+    return res.status(503).json({ error: 'GEMINI_API_KEY ist auf dem Server nicht konfiguriert.' });
   }
 
   const selectedVoice = ALLOWED_VOICES.has(voice) ? voice : 'Charon';
   const customStyle = typeof voiceStyle === 'string' ? voiceStyle.trim().slice(0, 300) : '';
   const styleInstruction = customStyle
-    || 'Ruhiger, natürlicher, professioneller deutscher Sprachassistent im Stil eines souveränen Butlers. Klare Aussprache, angenehmes Tempo.';
-  const ttsModel = customStyle ? 'gemini-3.8-flash-tts' : 'gemini-3.8-flash-lite-tts';
-  const cleanText = text.replace(/\*\*/g, '').replace(/\*/g, '').slice(0, 1200).trim();
+    || 'Souveräne, ruhige, leicht tiefe deutsche KI-Stimme wie J.A.R.V.I.S. — warm, klar artikuliert, charaktervoll und direkt wie in einem persönlichen Telefongespräch.';
 
   try {
-    const interaction = await audioAi.interactions.create({
-      model: ttsModel,
-      input: [
-        {
-          type: 'text',
-          text: cleanText,
-          annotations: [
-            {
-              type: 'speech_metadata',
-              style: styleInstruction,
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash-tts',
+      contents: cleanText,
+      config: {
+        response_modalities: ['AUDIO'],
+        speech_config: {
+          voice_config: {
+            prebuilt_voice_config: {
+              voice_name: selectedVoice,
             },
-          ],
-        },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: 'de-DE',
-            voice: selectedVoice,
           },
-        ],
+        },
       },
-      store: false,
     });
 
-    const audio = interaction.output_audio;
-    if (!audio?.data) {
+    const candidate = response.candidates?.[0];
+    const part = candidate?.content?.parts?.find((p) => p.inlineData || p.audio);
+    const audioData = part?.inlineData?.data || part?.audio?.data;
+    if (!audioData) {
       return res.status(502).json({ error: 'Keine Audiodaten von Gemini TTS erhalten.' });
     }
-    const wavBuffer = Buffer.from(audio.data, 'base64');
+    const wavBuffer = Buffer.from(audioData, 'base64');
     res.setHeader('Content-Type', 'audio/wav');
     res.setHeader('Cache-Control', 'no-store');
     res.send(wavBuffer);
@@ -1110,13 +1575,16 @@ app.post('/api/tts', async (req, res) => {
   }
 });
 
-// Analyze iPhone Photo with Gemini Vision (server-side only)
-const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif']);
+// Analyze Photo / Vision Frame with Multi-Provider Fallback (server-side only)
 app.post('/api/analyze-image', async (req, res) => {
-  if (!process.env.GEMINI_API_KEY) {
-    return res.status(503).json({ error: 'GEMINI_API_KEY ist auf dem Server nicht konfiguriert.' });
+  const hasGroq = Boolean(process.env.GROQ_API_KEY);
+  const hasOpenRouter = Boolean(process.env.OPENROUTER_API_KEY);
+  const hasLocal = Boolean(process.env.LOCAL_LLM_URL);
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+  if (!hasGroq && !hasOpenRouter && !hasLocal && !hasGemini) {
+    return res.status(503).json({ error: 'Kein KI-Schlüssel für Bildanalyse konfiguriert.' });
   }
-  const { imageBase64, mimeType, question } = req.body || {};
+  const { imageBase64, mimeType, question, aiProvider } = req.body || {};
   if (!imageBase64 || typeof imageBase64 !== 'string') {
     return res.status(400).json({ error: 'Bilddaten fehlen.' });
   }
@@ -1128,18 +1596,74 @@ app.post('/api/analyze-image', async (req, res) => {
   const userQuestion = typeof question === 'string' && question.trim()
     ? question.trim().slice(0, 600)
     : 'Beschreibe kurz und klar auf Deutsch, was auf diesem Bild zu sehen ist. Lies wichtigen Text, Termine oder Rechnungen direkt mit vor.';
+  const sysPrompt = 'Du bist J.A.R.V.I.S. Antworte kurz, natürlich, auf Deutsch und ohne Markdown-Sterne oder Aufzählungszeichen, damit sich die Antwort perfekt vorlesen lässt.';
+  const imagePayload = { base64: imageBase64, mimeType: safeMime };
+  const dummyCtx = {
+    token: null,
+    safeTz: 'Europe/Berlin',
+    pendingActions: [],
+    toolLogs: [],
+    workspaceNeedsAuth: false,
+    lastDataUpdated: {},
+    latestSources: [],
+    displayPanel: null,
+    mapTarget: null,
+    mapsQuotaExceeded: false,
+  };
+
+  const preferred = typeof aiProvider === 'string' ? aiProvider.toLowerCase() : 'auto';
+  const available = [
+    ...(hasGroq ? ['groq'] : []),
+    ...(hasOpenRouter ? ['openrouter'] : []),
+    ...(hasLocal ? ['local'] : []),
+    ...(hasGemini ? ['gemini'] : []),
+  ];
+  const order = available.includes(preferred)
+    ? [preferred, ...available.filter((p) => p !== preferred)]
+    : available;
 
   try {
-    const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
-      input: [
-        { type: 'image', mime_type: safeMime, data: imageBase64 },
-        { type: 'text', text: userQuestion },
-      ],
-      system_instruction: 'Du bist J.A.R.V.I.S. Antworte kurz, natürlich, auf Deutsch und ohne Markdown-Sterne oder Aufzählungszeichen, damit sich die Antwort perfekt vorlesen lässt.',
-      store: false,
-    });
-    const cleanReply = (interaction.output_text || 'Ich konnte auf diesem Bild nichts Eindeutiges erkennen.')
+    let replyText = '';
+    let lastErr = null;
+    for (const provider of order) {
+      try {
+        if (provider === 'groq') {
+          replyText = await runGroqChat(userQuestion, [], sysPrompt, imagePayload, dummyCtx);
+        } else if (provider === 'openrouter') {
+          replyText = await runOpenRouterChat(userQuestion, [], sysPrompt, imagePayload, dummyCtx);
+        } else if (provider === 'local') {
+          replyText = await runLocalLlmChat(userQuestion, [], sysPrompt, imagePayload, dummyCtx);
+        } else {
+          for (const modelName of ['gemini-4-hydrogen', 'gemini-helium', 'gemini-3.5-flash-lite']) {
+            try {
+              const interaction = await ai.interactions.create({
+                model: modelName,
+                input: [
+                  { type: 'image', mime_type: safeMime, data: imageBase64 },
+                  { type: 'text', text: userQuestion },
+                ],
+                system_instruction: sysPrompt,
+                generation_config: { thinking_level: 'low' },
+                store: false,
+              });
+              replyText = interaction.output_text || '';
+              break;
+            } catch (gErr) {
+              if (Number(gErr?.status) === 429) continue;
+              throw gErr;
+            }
+          }
+        }
+        if (replyText) {
+          lastErr = null;
+          break;
+        }
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    if (lastErr && !replyText) throw lastErr;
+    const cleanReply = (replyText || 'Ich konnte auf diesem Bild nichts Eindeutiges erkennen.')
       .replace(/\*\*/g, '')
       .replace(/\*/g, '')
       .replace(/^#+\s*/gm, '')
@@ -1153,10 +1677,12 @@ app.post('/api/analyze-image', async (req, res) => {
   }
 });
 
-// Gemini Audio Transcription (for iPad Safari & non-SpeechRecognition browsers)
+// Audio Transcription (Groq Whisper large-v3-turbo primary when configured, Gemini 3.5 Transcribe fallback)
 app.post('/api/transcribe', async (req, res) => {
-  if (!process.env.GEMINI_API_KEY) {
-    return res.status(503).json({ error: 'GEMINI_API_KEY ist auf dem Server nicht konfiguriert.' });
+  const hasGroq = Boolean(process.env.GROQ_API_KEY);
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+  if (!hasGroq && !hasGemini) {
+    return res.status(503).json({ error: 'Weder GROQ_API_KEY noch GEMINI_API_KEY ist konfiguriert.' });
   }
   const { audioBase64, mimeType } = req.body || {};
   if (!audioBase64 || typeof audioBase64 !== 'string') {
@@ -1167,6 +1693,45 @@ app.post('/api/transcribe', async (req, res) => {
   }
   const rawMime = typeof mimeType === 'string' ? mimeType.split(';')[0].trim().toLowerCase() : 'audio/webm';
   const safeMime = ALLOWED_AUDIO_MIMES.has(rawMime) ? rawMime : 'audio/webm';
+
+  if (hasGroq) {
+    try {
+      const ext = safeMime.includes('mp4') || safeMime.includes('m4a')
+        ? 'm4a'
+        : safeMime.includes('ogg')
+          ? 'ogg'
+          : safeMime.includes('wav')
+            ? 'wav'
+            : safeMime.includes('mpeg') || safeMime.includes('mp3')
+              ? 'mp3'
+              : 'webm';
+      const audioBuf = Buffer.from(audioBase64, 'base64');
+      const form = new FormData();
+      form.append('file', new Blob([audioBuf], { type: safeMime }), `speech.${ext}`);
+      form.append('model', 'whisper-large-v3-turbo');
+      form.append('language', 'de');
+      form.append('response_format', 'json');
+
+      const resp = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+        },
+        body: form,
+      });
+      const data = await resp.json().catch(() => null);
+      if (resp.ok && data && typeof data.text === 'string') {
+        return res.json({ text: data.text.trim() });
+      }
+      console.error('Groq Whisper error:', data?.error?.message || `HTTP ${resp.status}`);
+    } catch (groqErr) {
+      console.error('Groq Whisper exception:', groqErr?.message || groqErr);
+    }
+  }
+
+  if (!hasGemini) {
+    return res.status(502).json({ error: 'Transkription über Groq fehlgeschlagen.' });
+  }
 
   try {
     const interaction = await audioAi.interactions.create({

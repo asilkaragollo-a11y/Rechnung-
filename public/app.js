@@ -71,15 +71,64 @@ function formatDateTime(iso) {
   });
 }
 
-// ---------- State ----------
+function clampNum(val, min, max, fallback) {
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+// ---------- Storage Keys & State ----------
 const WA_CONTACTS_KEY = 'jarvis_wa_contacts_v1';
 const VOICE_PREF_KEY = 'jarvis_voice_pref_v1';
 const VOICE_STYLE_KEY = 'jarvis_voice_style_v1';
+const VOICE_PITCH_KEY = 'jarvis_voice_pitch_v1';
+const VOICE_RATE_KEY = 'jarvis_voice_rate_v1';
+const BROWSER_VOICE_KEY = 'jarvis_browser_voice_v1';
+const AI_PROVIDER_KEY = 'jarvis_ai_provider_v1';
+const FISH_VOICE_ID_KEY = 'jarvis_fish_voice_id_v1';
 const WAKE_WORD_KEY = 'jarvis_wake_word_v1';
 const WATCHDOG_KEY = 'jarvis_watchdog_v1';
 const WATCHDOG_ALL_KEY = 'jarvis_watchdog_all_v1';
 const SEEN_MAIL_KEY = 'jarvis_seen_mail_ids_v1';
 const APPLE_EVENTS_KEY = 'jarvis_apple_events_v1';
+
+const VOICE_PRESETS = [
+  {
+    id: 'jarvis_original',
+    label: 'J.A.R.V.I.S. Original',
+    voice: 'Charon',
+    pitch: 0.9,
+    rate: 0.98,
+    style:
+      'Souveräne, ruhige, leicht tiefe deutsche KI-Stimme wie J.A.R.V.I.S. — warm, klar artikuliert, charaktervoll und direkt wie in einem persönlichen Telefongespräch.',
+  },
+  {
+    id: 'butler_deep',
+    label: 'Tiefer Butler',
+    voice: 'Fenrir',
+    pitch: 0.82,
+    rate: 0.95,
+    style:
+      'Sehr tiefe, vornehme und gelassene britisch-inspirierte deutsche Butler-Stimme mit ruhigem Tempo und souveräner Autorität.',
+  },
+  {
+    id: 'crisp_fast',
+    label: 'Präzise & Direkt',
+    voice: 'Kore',
+    pitch: 0.96,
+    rate: 1.06,
+    style:
+      'Klare, moderne und fokussierte deutsche Assistenten-Stimme — wach, effizient und präzise wie ein Live-Telefonat.',
+  },
+  {
+    id: 'warm_calm',
+    label: 'Ruhig & Warm',
+    voice: 'Zephyr',
+    pitch: 0.92,
+    rate: 0.96,
+    style:
+      'Sanfte, warme und entspannte deutsche Gesprächsstimme — freundlich, natürlich und unaufgeregt.',
+  },
+];
 
 const state = {
   isCheckingAuth: true,
@@ -88,10 +137,17 @@ const state = {
   activeTab: 'standby', // 'standby' | 'emails' | 'calendar' | 'tasks' | 'map' | 'whatsapp' | 'photos' | 'voice' | 'log'
   voice: localStorage.getItem(VOICE_PREF_KEY) || 'Charon',
   voiceStyle: localStorage.getItem(VOICE_STYLE_KEY) || '',
+  voicePitch: clampNum(localStorage.getItem(VOICE_PITCH_KEY), 0.75, 1.25, 0.9),
+  voiceRate: clampNum(localStorage.getItem(VOICE_RATE_KEY), 0.85, 1.2, 0.98),
+  browserVoiceName: localStorage.getItem(BROWSER_VOICE_KEY) || '',
+  browserVoices: [],
+  aiProvider: localStorage.getItem(AI_PROVIDER_KEY) || 'auto',
+  fishVoiceId: localStorage.getItem(FISH_VOICE_ID_KEY) || '',
   wakeWordEnabled: localStorage.getItem(WAKE_WORD_KEY) === '1',
   callWatchdogEnabled: localStorage.getItem(WATCHDOG_KEY) !== '0',
   callOnEveryEmail: localStorage.getItem(WATCHDOG_ALL_KEY) === '1',
   muted: false,
+  micMuted: false,
   callActive: false,
   mode: 'ready', // 'ready' | 'listening' | 'thinking' | 'speaking'
   history: [],
@@ -127,8 +183,18 @@ const state = {
   audioLevel: 0,
   freqBins: new Float32Array(48),
   speechSimPhase: 0,
-  // Gemini availability flag from /api/health
-  geminiConfigured: true,
+  // Backend capability flags from /api/health
+  geminiConfigured: false,
+  groqConfigured: false,
+  openRouterConfigured: false,
+  localLlmConfigured: false,
+  fishAudioConfigured: false,
+  fishVoiceIdConfigured: false,
+  // Live Video / Screen Call & Floating Window state
+  visionMode: 'none', // 'none' | 'camera' | 'screen'
+  cameraFacing: 'environment',
+  visionAutoWatch: false,
+  pipActive: false,
 };
 
 function loadAppleEvents() {
@@ -192,12 +258,42 @@ const clockDate = document.getElementById('clockDate');
 
 const orbCanvas = document.getElementById('orbCanvas');
 const orbCtx = orbCanvas.getContext('2d');
+
+const mapStage = document.getElementById('mapStage');
+const holoMap = document.getElementById('holoMap');
+const mapOverlayBar = document.getElementById('mapOverlayBar');
+const mapBackBtn = document.getElementById('mapBackBtn');
+const mapSearchForm = document.getElementById('mapSearchForm');
+const mapSearchInput = document.getElementById('mapSearchInput');
+
+const visionPipWrap = document.getElementById('visionPipWrap');
+const visionVideo = document.getElementById('visionVideo');
+const visionFlipBtn = document.getElementById('visionFlipBtn');
+const visionInspectBtn = document.getElementById('visionInspectBtn');
+const visionAutoBtn = document.getElementById('visionAutoBtn');
+const visionStopBtn = document.getElementById('visionStopBtn');
+
 const liveCaption = document.getElementById('liveCaption');
 
+const callBar = document.getElementById('callBar');
+const callDot = document.getElementById('callDot');
+const callTimer = document.getElementById('callTimer');
+const callStateText = document.getElementById('callStateText');
+const callCamBtn = document.getElementById('callCamBtn');
+const callScreenBtn = document.getElementById('callScreenBtn');
+const callPipBtn = document.getElementById('callPipBtn');
+const callMuteBtn = document.getElementById('callMuteBtn');
+const callHangupBtn = document.getElementById('callHangupBtn');
+
 const liveCallBtn = document.getElementById('liveCallBtn');
+const videoCallBtn = document.getElementById('videoCallBtn');
+const screenCallBtn = document.getElementById('screenCallBtn');
 const menuToggleBtn = document.getElementById('menuToggleBtn');
 const menuSheet = document.getElementById('menuSheet');
 const menuCloseBtn = document.getElementById('menuCloseBtn');
+const menuVideoBtn = document.getElementById('menuVideoBtn');
+const menuScreenBtn = document.getElementById('menuScreenBtn');
+const menuPipBtn = document.getElementById('menuPipBtn');
 const menuAuthBtn = document.getElementById('menuAuthBtn');
 const menuWakeBtn = document.getElementById('menuWakeBtn');
 const cmdForm = document.getElementById('cmdForm');
@@ -230,7 +326,7 @@ quotaCloseBtn.addEventListener('click', () => {
   quotaBanner.classList.remove('open');
 });
 
-// ---------- Live Caption Helper (Silent in pure Standby!) ----------
+// ---------- Live Caption & Phone Call HUD State ----------
 let captionTimer = null;
 function showCaption(text, autoHideMs = 0, isError = false) {
   if (captionTimer) {
@@ -251,14 +347,46 @@ function showCaption(text, autoHideMs = 0, isError = false) {
   }
 }
 
+function updateCallBar() {
+  callBar.classList.toggle('open', state.callActive);
+  liveCallBtn.classList.toggle('live', state.callActive);
+  videoCallBtn.classList.toggle('live', state.visionMode === 'camera');
+  screenCallBtn.classList.toggle('live', state.visionMode === 'screen');
+  callCamBtn.classList.toggle('active', state.visionMode === 'camera');
+  callScreenBtn.classList.toggle('active', state.visionMode === 'screen');
+  callPipBtn.classList.toggle('active', state.pipActive);
+  drawerMicBtn.textContent = state.callActive ? 'Auflegen' : 'Anruf';
+
+  callMuteBtn.classList.toggle('muted', state.micMuted);
+  callMuteBtn.textContent = state.micMuted ? 'Mikro an' : 'Stumm';
+
+  callDot.classList.remove('speaking', 'thinking', 'muted');
+  if (state.micMuted) {
+    callDot.classList.add('muted');
+    callStateText.textContent = 'Stumm';
+  } else if (state.mode === 'speaking') {
+    callDot.classList.add('speaking');
+    callStateText.textContent = 'Spricht';
+  } else if (state.mode === 'thinking') {
+    callDot.classList.add('thinking');
+    callStateText.textContent = 'Denkt nach';
+  } else if (state.visionMode === 'screen') {
+    callStateText.textContent = 'Sieht Bildschirm';
+  } else if (state.visionMode === 'camera') {
+    callStateText.textContent = 'Video aktiv';
+  } else {
+    callStateText.textContent = 'Hört zu';
+  }
+  if (typeof syncPipUi === 'function') syncPipUi();
+}
+
 function setMode(mode, captionText) {
   state.mode = mode;
-  drawerMicBtn.textContent = mode === 'listening' ? 'Stopp' : 'Sprechen';
-  liveCallBtn.classList.toggle('live', state.callActive || mode === 'listening');
+  updateCallBar();
   if (captionText !== undefined) {
     showCaption(captionText);
   } else if (mode === 'listening') {
-    showCaption('Ich höre zu...');
+    showCaption(state.callActive ? 'Ich höre zu...' : 'Sprich jetzt...');
   } else if (mode === 'thinking') {
     showCaption('Verarbeite...');
   } else if (mode === 'speaking') {
@@ -337,7 +465,6 @@ function setWeatherIconSvg(kind) {
   } else if (kind === 'cloud') {
     add('path', { d: 'M18 42h27a10 10 0 0 0 2-19.8A13 13 0 0 0 22 18a9 9 0 0 0-4 24Z' });
   } else {
-    // partly cloudy
     add('circle', { cx: 42, cy: 20, r: 7 });
     add('path', { d: 'M18 42h25a9 9 0 0 0 1.5-17.8A12 12 0 0 0 22 20a8 8 0 0 0-4 22Z' });
   }
@@ -402,14 +529,48 @@ confirmOkBtn.addEventListener('click', () => {
   }
 });
 
-// ---------- Web Audio Engine (Real TTS Playback + Mic Reactivity) ----------
+// ---------- Web Audio Engine (Gemini Voice Design TTS + Custom Browser Voice Fallback) ----------
 let audioCtx = null;
 let ttsAnalyser = null;
 let micAnalyser = null;
 let micStream = null;
+let micSourceNode = null;
 let currentAudioEl = null;
 let currentAudioUrl = null;
 let currentPlaybackSeq = 0;
+
+function loadBrowserVoices() {
+  if (!('speechSynthesis' in window)) return [];
+  const all = window.speechSynthesis.getVoices() || [];
+  const german = all.filter((v) => v.lang && v.lang.toLowerCase().startsWith('de'));
+  state.browserVoices = german.length > 0 ? german : all;
+  return state.browserVoices;
+}
+if ('speechSynthesis' in window) {
+  loadBrowserVoices();
+  window.speechSynthesis.onvoiceschanged = () => {
+    loadBrowserVoices();
+    if (state.activeTab === 'voice') renderDrawer();
+  };
+}
+
+function pickBestGermanVoice() {
+  const voices = state.browserVoices.length ? state.browserVoices : loadBrowserVoices();
+  if (state.browserVoiceName) {
+    const exact = voices.find((v) => v.name === state.browserVoiceName);
+    if (exact) return exact;
+  }
+  const preferredOrder = [
+    /conrad|killian|stefan|markus|martin|daniel|yannick|hans/i,
+    /google deutsch/i,
+    /anna|petra|katrin|marlene/i,
+  ];
+  for (const re of preferredOrder) {
+    const found = voices.find((v) => re.test(v.name));
+    if (found) return found;
+  }
+  return voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('de')) || voices[0] || null;
+}
 
 function ensureAudioContext() {
   if (!audioCtx) {
@@ -453,8 +614,7 @@ function fallbackBrowserSpeak(text, seq, onDone) {
     onDone();
     return;
   }
-  const voices = window.speechSynthesis.getVoices() || [];
-  const deVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('de'));
+  const voice = pickBestGermanVoice();
   const chunks = text.match(/[^.!?]+[.!?]?/g)?.map((s) => s.trim()).filter(Boolean) || [text];
   let idx = 0;
   const speakNext = () => {
@@ -462,16 +622,34 @@ function fallbackBrowserSpeak(text, seq, onDone) {
       onDone();
       return;
     }
-    const utter = new SpeechSynthesisUtterance(chunks[idx++]);
-    utter.lang = 'de-DE';
-    utter.rate = 1.02;
-    if (deVoice) utter.voice = deVoice;
-    utter.onend = speakNext;
-    utter.onerror = speakNext;
+    const chunk = chunks[idx++];
+    const utter = new SpeechSynthesisUtterance(chunk);
+    utter.lang = voice?.lang || 'de-DE';
+    utter.pitch = clampNum(state.voicePitch, 0.75, 1.25, 0.9);
+    utter.rate = clampNum(state.voiceRate, 0.85, 1.2, 0.98);
+    if (voice) utter.voice = voice;
+
+    let settled = false;
+    const watchdog = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        speakNext();
+      }
+    }, Math.max(4500, chunk.length * 140));
+
+    const advance = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(watchdog);
+      speakNext();
+    };
+    utter.onend = advance;
+    utter.onerror = advance;
     try {
+      window.speechSynthesis.resume();
       window.speechSynthesis.speak(utter);
     } catch {
-      speakNext();
+      advance();
     }
   };
   speakNext();
@@ -480,12 +658,16 @@ function fallbackBrowserSpeak(text, seq, onDone) {
 async function speakText(text) {
   stopSpeaking();
   if (!text || state.muted) {
-    if (state.callActive) setTimeout(() => startListening(true), 250);
+    if (state.callActive && !state.micMuted) {
+      setTimeout(() => startListeningCycle(), 200);
+    }
     return;
   }
   const seq = currentPlaybackSeq;
   ensureAudioContext();
-  setMode('speaking', text.length > 96 ? `${text.slice(0, 96)}…` : text);
+  // Temporarily pause speech recognition while Jarvis speaks so Jarvis doesn't transcribe himself
+  stopListeningOnly();
+  setMode('speaking', text.length > 105 ? `${text.slice(0, 105)}…` : text);
 
   const finish = () => {
     if (seq !== currentPlaybackSeq) return;
@@ -496,13 +678,17 @@ async function speakText(text) {
     }
     currentAudioEl = null;
     setMode('ready');
-    if (state.callActive) {
+    if (state.callActive && !state.micMuted) {
       setTimeout(() => {
-        if (state.callActive && state.mode === 'ready') startListening(true);
-      }, 320);
-    } else if (state.wakeWordEnabled) {
+        if (state.callActive && !state.micMuted && state.mode === 'ready') {
+          startListeningCycle();
+        }
+      }, 220);
+    } else if (state.wakeWordEnabled && !state.callActive) {
       setTimeout(() => {
-        if (state.wakeWordEnabled && state.mode === 'ready') startWakeWordListener();
+        if (state.wakeWordEnabled && state.mode === 'ready' && !state.callActive) {
+          startWakeWordListener();
+        }
       }, 350);
     }
   };
@@ -515,6 +701,7 @@ async function speakText(text) {
         text: text.slice(0, 1200),
         voice: state.voice,
         voiceStyle: state.voiceStyle,
+        fishVoiceId: state.fishVoiceId,
       }),
     });
     if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
@@ -537,7 +724,7 @@ async function speakText(text) {
         analyser.connect(audioCtx.destination);
         ttsAnalyser = analyser;
       } catch {
-        // fallback ok
+        // analyser optional
       }
     }
     audio.onended = finish;
@@ -549,49 +736,227 @@ async function speakText(text) {
   }
 }
 
-// ---------- Voice Input (SpeechRecognition + MediaRecorder/Gemini Transcribe fallback) ----------
+// ---------- Continuous Phone-Call Listening Engine ----------
 let recognition = null;
 let mediaRecorder = null;
 let recordedChunks = [];
 let silenceTimer = null;
 let isRecordingFallback = false;
+let listeningCycleActive = false;
+let listenSessionId = 0;
+let restartListenTimer = null;
+let callTimerInterval = null;
+let callWatchdogInterval = null;
+let callStartTime = 0;
 
-function stopMic() {
-  if (silenceTimer) {
-    clearTimeout(silenceTimer);
-    silenceTimer = null;
-  }
-  if (recognition) {
-    try { recognition.stop(); } catch { /* ignore */ }
-  }
-  if (mediaRecorder && isRecordingFallback) {
-    try { mediaRecorder.stop(); } catch { /* ignore */ }
-  }
-  if (micStream) {
-    micStream.getTracks().forEach((t) => t.stop());
-    micStream = null;
-  }
-  micAnalyser = null;
-  if (state.mode === 'listening') setMode('ready');
+function hasLiveMicStream() {
+  return Boolean(
+    micStream &&
+      micStream.getAudioTracks().some((track) => track.readyState === 'live')
+  );
 }
 
-async function attachMicAnalyser() {
+async function ensurePersistentMicStream() {
+  if (hasLiveMicStream()) {
+    micStream.getAudioTracks().forEach((t) => {
+      t.enabled = !state.micMuted;
+    });
+    return micStream;
+  }
   if (!navigator.mediaDevices?.getUserMedia) return null;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
     micStream = stream;
+    stream.getAudioTracks().forEach((t) => {
+      t.enabled = !state.micMuted;
+    });
     const ctx = ensureAudioContext();
     if (ctx) {
-      const src = ctx.createMediaStreamSource(stream);
+      try {
+        if (micSourceNode) micSourceNode.disconnect();
+      } catch {
+        // ignore
+      }
+      micSourceNode = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 128;
       analyser.smoothingTimeConstant = 0.72;
-      src.connect(analyser);
+      micSourceNode.connect(analyser);
       micAnalyser = analyser;
     }
     return stream;
   } catch {
     return null;
+  }
+}
+
+function stopListeningOnly() {
+  listenSessionId++;
+  listeningCycleActive = false;
+  if (restartListenTimer) {
+    clearTimeout(restartListenTimer);
+    restartListenTimer = null;
+  }
+  if (silenceTimer) {
+    clearTimeout(silenceTimer);
+    silenceTimer = null;
+  }
+  if (recognition) {
+    const r = recognition;
+    recognition = null;
+    try {
+      r.onresult = null;
+      r.onerror = null;
+      r.onend = null;
+      r.abort();
+    } catch {
+      // ignore
+    }
+  }
+  if (mediaRecorder && isRecordingFallback) {
+    const mr = mediaRecorder;
+    isRecordingFallback = false;
+    try {
+      mr.onstop = null;
+      mr.ondataavailable = null;
+      mr.stop();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function stopMic(releaseHardware = true) {
+  stopListeningOnly();
+  if (releaseHardware) {
+    if (micSourceNode) {
+      try {
+        micSourceNode.disconnect();
+      } catch {
+        // ignore
+      }
+      micSourceNode = null;
+    }
+    if (micStream) {
+      micStream.getTracks().forEach((t) => t.stop());
+      micStream = null;
+    }
+    micAnalyser = null;
+  }
+  if (state.mode === 'listening') setMode('ready');
+}
+
+function scheduleNextCallListen(delayMs = 180) {
+  if (!state.callActive || state.micMuted) return;
+  if (restartListenTimer) clearTimeout(restartListenTimer);
+  restartListenTimer = setTimeout(() => {
+    restartListenTimer = null;
+    if (state.callActive && !state.micMuted && state.mode === 'ready' && !listeningCycleActive) {
+      startListeningCycle();
+    }
+  }, delayMs);
+}
+
+function formatCallDuration(ms) {
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+  const ss = String(sec % 60).padStart(2, '0');
+  return `${mm}:${ss}`;
+}
+
+async function startCall(options = {}) {
+  const { spokenGreeting = '' } = options;
+  ensureAudioContext();
+  stopWakeWordListener();
+
+  if (!state.callActive) {
+    state.callActive = true;
+    state.micMuted = false;
+    callStartTime = Date.now();
+    callTimer.textContent = '00:00';
+    acquireCallKeepAlive();
+    if (callTimerInterval) clearInterval(callTimerInterval);
+    callTimerInterval = setInterval(() => {
+      if (state.callActive) {
+        callTimer.textContent = formatCallDuration(Date.now() - callStartTime);
+        if (typeof syncPipUi === 'function') syncPipUi();
+      }
+    }, 1000);
+
+    if (callWatchdogInterval) clearInterval(callWatchdogInterval);
+    callWatchdogInterval = setInterval(() => {
+      if (
+        state.callActive &&
+        !state.micMuted &&
+        state.mode === 'ready' &&
+        !listeningCycleActive &&
+        !state.incomingCallData &&
+        !confirmOverlay.classList.contains('open')
+      ) {
+        startListeningCycle();
+      }
+    }, 900);
+  }
+
+  updateCallBar();
+  const stream = await ensurePersistentMicStream();
+  if (!stream) {
+    showCaption('Mikrofonzugriff wurde nicht erlaubt.', 3500, true);
+    endCall();
+    return;
+  }
+
+  if (spokenGreeting) {
+    await speakText(spokenGreeting);
+  } else {
+    startListeningCycle();
+  }
+}
+
+function endCall() {
+  state.callActive = false;
+  state.micMuted = false;
+  if (callTimerInterval) {
+    clearInterval(callTimerInterval);
+    callTimerInterval = null;
+  }
+  if (callWatchdogInterval) {
+    clearInterval(callWatchdogInterval);
+    callWatchdogInterval = null;
+  }
+  stopVisionStream();
+  closeFloatingPipWindow();
+  releaseCallKeepAlive();
+  stopMic(true);
+  stopSpeaking();
+  setMode('ready');
+  updateCallBar();
+  showCaption('Anruf beendet.', 1800);
+  if (state.wakeWordEnabled) {
+    setTimeout(() => startWakeWordListener(), 500);
+  }
+}
+
+function toggleMuteInCall() {
+  if (!state.callActive) return;
+  state.micMuted = !state.micMuted;
+  if (micStream) {
+    micStream.getAudioTracks().forEach((t) => {
+      t.enabled = !state.micMuted;
+    });
+  }
+  if (state.micMuted) {
+    stopListeningOnly();
+    setMode('ready', 'Mikrofon stummgeschaltet');
+  } else {
+    updateCallBar();
+    if (state.mode === 'ready') startListeningCycle();
   }
 }
 
@@ -608,17 +973,22 @@ function blobToBase64(blob) {
   });
 }
 
-async function startRecorderFallback(fromCallAuto) {
-  const stream = await attachMicAnalyser();
+async function startRecorderFallback(mySessionId) {
+  const stream = await ensurePersistentMicStream();
+  if (mySessionId !== listenSessionId) return;
   if (!stream) {
-    if (!fromCallAuto) showCaption('Mikrofonzugriff wurde nicht erlaubt.', 3500, true);
+    listeningCycleActive = false;
+    showCaption('Mikrofonzugriff wurde nicht erlaubt.', 3500, true);
+    if (state.callActive) endCall();
     return;
   }
   if (typeof MediaRecorder === 'undefined') {
-    stopMic();
+    listeningCycleActive = false;
     showCaption('Sprachaufnahme in diesem Browser nicht verfügbar.', 3500, true);
+    if (state.callActive) endCall();
     return;
   }
+
   recordedChunks = [];
   let mimeType = '';
   for (const candidate of ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']) {
@@ -632,25 +1002,41 @@ async function startRecorderFallback(fromCallAuto) {
   } catch {
     mediaRecorder = new MediaRecorder(stream);
   }
+
   isRecordingFallback = true;
-  setMode('listening', 'Ich höre zu — sprich jetzt...');
+  setMode('listening');
+
+  let heardSpeech = false;
+  let silenceStart = null;
+  const vadStart = performance.now();
 
   mediaRecorder.ondataavailable = (e) => {
     if (e.data && e.data.size > 0) recordedChunks.push(e.data);
   };
+
   mediaRecorder.onstop = async () => {
     isRecordingFallback = false;
+    listeningCycleActive = false;
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
+    if (mySessionId !== listenSessionId) return;
+
     const finalMime = mediaRecorder?.mimeType || mimeType || 'audio/webm';
     const blob = new Blob(recordedChunks, { type: finalMime });
-    if (micStream) {
-      micStream.getTracks().forEach((t) => t.stop());
-      micStream = null;
+
+    // Keep micStream open if callActive! Only release if single-shot ended.
+    if (!state.callActive) {
+      stopMic(true);
     }
-    micAnalyser = null;
-    if (blob.size < 1200) {
+
+    if (!heardSpeech || blob.size < 1200) {
       setMode('ready');
+      scheduleNextCallListen(140);
       return;
     }
+
     setMode('thinking', 'Sprache wird erkannt...');
     try {
       const base64 = await blobToBase64(blob);
@@ -661,22 +1047,35 @@ async function startRecorderFallback(fromCallAuto) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'Transkription fehlgeschlagen');
-      if (data.text) handleCommand(data.text);
-      else setMode('ready');
+      const text = String(data.text || '').trim();
+      if (text) {
+        await handleCommand(text);
+      } else {
+        setMode('ready');
+        scheduleNextCallListen(200);
+      }
     } catch (err) {
-      showCaption(err.message, 4000, true);
+      showCaption(err.message, 3200, true);
       setMode('ready');
+      scheduleNextCallListen(450);
     }
   };
 
   mediaRecorder.start();
 
-  // Automatic silence detection (hands-free on iPhone/iPad Safari)
-  let heardSpeech = false;
-  let silenceStart = null;
-  const vadStart = performance.now();
   const vadTick = () => {
-    if (!isRecordingFallback || !mediaRecorder || mediaRecorder.state !== 'recording') return;
+    if (
+      mySessionId !== listenSessionId ||
+      !isRecordingFallback ||
+      !mediaRecorder ||
+      mediaRecorder.state !== 'recording'
+    ) {
+      return;
+    }
+    if (state.micMuted) {
+      mediaRecorder.stop();
+      return;
+    }
     if (micAnalyser) {
       const buf = new Uint8Array(micAnalyser.fftSize);
       micAnalyser.getByteTimeDomainData(buf);
@@ -686,27 +1085,115 @@ async function startRecorderFallback(fromCallAuto) {
         sumSq += v * v;
       }
       const rms = Math.sqrt(sumSq / buf.length);
-      if (rms > 0.032) {
+      if (rms > 0.028) {
         heardSpeech = true;
         silenceStart = null;
       } else if (heardSpeech) {
         if (!silenceStart) silenceStart = performance.now();
-        else if (performance.now() - silenceStart > 1400) {
+        else if (performance.now() - silenceStart > 1350) {
           mediaRecorder.stop();
           return;
         }
       }
     }
-    if (performance.now() - vadStart > 15000) {
+    const elapsed = performance.now() - vadStart;
+    if ((!heardSpeech && elapsed > 7000) || elapsed > 15000) {
       mediaRecorder.stop();
       return;
     }
     silenceTimer = setTimeout(vadTick, 120);
   };
-  silenceTimer = setTimeout(vadTick, 400);
+  silenceTimer = setTimeout(vadTick, 350);
 }
 
-// ---------- Wake-Word ("Jarvis") Continuous Listener ----------
+async function startListeningCycle() {
+  if (listeningCycleActive || state.micMuted) return;
+  if (state.mode === 'thinking' || state.mode === 'speaking') return;
+
+  ensureAudioContext();
+  stopWakeWordListener();
+
+  const mySessionId = ++listenSessionId;
+  listeningCycleActive = true;
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const isIOSOrSafari =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+
+  // When tab is hidden (user is outside website looking at another app), use MediaRecorder VAD
+  // because browser SpeechRecognition pauses in background tabs while MediaRecorder keeps working!
+  if (!SR || isIOSOrSafari || document.hidden) {
+    await startRecorderFallback(mySessionId);
+    return;
+  }
+
+  // Keep micAnalyser running across the call without recreating streams unnecessarily
+  ensurePersistentMicStream();
+
+  let handledResult = false;
+  let sr;
+  try {
+    sr = new SR();
+    recognition = sr;
+    sr.lang = 'de-DE';
+    sr.interimResults = true;
+    sr.continuous = false;
+
+    sr.onresult = (event) => {
+      if (mySessionId !== listenSessionId) return;
+      let interim = '';
+      let finalStr = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const res = event.results[i];
+        if (res.isFinal) finalStr += res[0].transcript;
+        else interim += res[0].transcript;
+      }
+      if (interim.trim()) showCaption(`„${interim.trim()}“`);
+      if (finalStr.trim()) {
+        handledResult = true;
+        stopListeningOnly();
+        handleCommand(finalStr.trim());
+      }
+    };
+
+    sr.onerror = (event) => {
+      if (mySessionId !== listenSessionId) return;
+      const errCode = event?.error || '';
+      if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+        listeningCycleActive = false;
+        showCaption('Mikrofonzugriff wurde nicht erlaubt.', 3500, true);
+        if (state.callActive) endCall();
+        return;
+      }
+      listeningCycleActive = false;
+    };
+
+    sr.onend = () => {
+      if (mySessionId !== listenSessionId) return;
+      listeningCycleActive = false;
+      recognition = null;
+      if (handledResult) return;
+
+      if (state.callActive && !state.micMuted) {
+        if (state.mode === 'listening') setMode('ready');
+        scheduleNextCallListen(180);
+      } else {
+        stopMic(true);
+      }
+    };
+
+    setMode('listening');
+    sr.start();
+  } catch {
+    recognition = null;
+    if (mySessionId === listenSessionId) {
+      await startRecorderFallback(mySessionId);
+    }
+  }
+}
+
+// ---------- Wake-Word ("Jarvis") Listener (when idle and enabled) ----------
 let wakeRec = null;
 let wakeActive = false;
 
@@ -716,7 +1203,9 @@ function stopWakeWordListener() {
     try {
       wakeRec.onend = null;
       wakeRec.stop();
-    } catch { /* ignore */ }
+    } catch {
+      // ignore
+    }
     wakeRec = null;
   }
 }
@@ -742,16 +1231,17 @@ function startWakeWordListener() {
           stopWakeWordListener();
           const after = transcript.slice(idx + 6).replace(/^[\s,.:!?-]+/, '').trim();
           if (after.length > 1) {
-            handleCommand(after);
+            startCall().then(() => handleCommand(after));
           } else {
-            state.callActive = true;
-            speakText('Ja, ich höre zu.');
+            startCall({ spokenGreeting: 'Ja, ich höre zu.' });
           }
           return;
         }
       }
     };
-    wakeRec.onerror = () => { wakeActive = false; };
+    wakeRec.onerror = () => {
+      wakeActive = false;
+    };
     wakeRec.onend = () => {
       wakeActive = false;
       if (state.wakeWordEnabled && state.mode === 'ready' && !state.callActive) {
@@ -764,70 +1254,33 @@ function startWakeWordListener() {
   }
 }
 
-async function startListening(fromCallAuto = false) {
-  ensureAudioContext();
-  stopWakeWordListener();
-  if (state.mode === 'speaking') stopSpeaking();
-  if (state.mode === 'listening') {
-    stopMic();
-    return;
-  }
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const isIOSOrSafari = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (/^((?!chrome|android).)*safari/i.test(navigator.userAgent));
-
-  if (!SR || isIOSOrSafari) {
-    await startRecorderFallback(fromCallAuto);
-    return;
-  }
-  attachMicAnalyser();
-  if (!recognition) {
-    recognition = new SR();
-    recognition.lang = 'de-DE';
-    recognition.interimResults = true;
-    recognition.continuous = false;
-    recognition.onresult = (event) => {
-      let interim = '';
-      let finalStr = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const res = event.results[i];
-        if (res.isFinal) finalStr += res[0].transcript;
-        else interim += res[0].transcript;
-      }
-      if (interim) showCaption(`„${interim.trim()}“`);
-      if (finalStr.trim()) {
-        stopMic();
-        handleCommand(finalStr.trim());
-      }
-    };
-    recognition.onerror = () => stopMic();
-    recognition.onend = () => {
-      if (micStream) {
-        micStream.getTracks().forEach((t) => t.stop());
-        micStream = null;
-      }
-      micAnalyser = null;
-      if (state.mode === 'listening') setMode('ready');
-    };
-  }
-  try {
-    setMode('listening');
-    recognition.start();
-  } catch {
-    await startRecorderFallback(fromCallAuto);
-  }
-}
-
 // ---------- Deterministic Local Voice Intent Detection ----------
 function detectLocalCommandIntent(text) {
   const clean = text.trim();
   const lower = clean.toLowerCase();
 
-  // Return to clean Standby
+  // Hang up call by voice
+  if (/^(auflegen|anruf beenden|telefonat beenden|gespräch beenden|tschüss jarvis|bis später jarvis)$/i.test(lower)) {
+    return { type: 'hangup' };
+  }
+  // Voice controls for Video Call, Screen Call, and Floating Window
+  if (/(videoanruf|video\s+start|kamera\s+an|mach\s+kamera|schalte\s+kamera\s+ein)/i.test(lower)) {
+    return { type: 'vision', action: 'camera' };
+  }
+  if (/(bildschirm\s*anruf|bildschirm\s+teilen|screen\s*share|zeig\s+dir\s+meinen\s+bildschirm|schau\s+auf\s+meinen\s+bildschirm)/i.test(lower)) {
+    return { type: 'vision', action: 'screen' };
+  }
+  if (/(kamera\s+aus|bildschirm\s+aus|video\s+beenden|freigabe\s+beenden)/i.test(lower)) {
+    return { type: 'vision', action: 'stop' };
+  }
+  if (/(schwebefenster|bild\s+in\s+bild|mini\s*fenster|außerhalb\s+bleiben)/i.test(lower)) {
+    return { type: 'pip' };
+  }
+  // Return to Standby Orb
   if (/^(standby|stand-?by|schließen|schliessen|zurück|zurueck|alles schließen|display aus|ruhemodus|home)$/i.test(lower)) {
     return { type: 'panel', panel: 'standby' };
   }
-  // Map commands: "öffne mir Berlin", "Karte von München", "zeig mir Hamburg auf der Karte"
+  // Map commands: "öffne mir Berlin", "Karte von München", "zeig mir Hamburg"
   const mapPatterns = [
     /(?:öffne|oeffne|zeig|zeige)\s+(?:mir\s+)?(?:die\s+)?karte\s+(?:von|für|fuer|über|ueber)?\s*(.+)/i,
     /karte\s+(?:von|für|fuer)\s+(.+)/i,
@@ -842,6 +1295,9 @@ function detectLocalCommandIntent(text) {
         return { type: 'map', query: candidate };
       }
     }
+  }
+  if (/^(karte|google maps|maps)$/i.test(lower)) {
+    return { type: 'panel', panel: 'map' };
   }
   if (/(e-?mails?|postfach|gmail|nachrichten\s+abruf)/i.test(lower) && /(ruf|check|zeig|öffne|oeffne|prüf|pruef|hab)/i.test(lower)) {
     return { type: 'panel', panel: 'emails' };
@@ -881,7 +1337,11 @@ async function workspaceFetch(url, options = {}) {
     },
   });
   let data = null;
-  try { data = await res.json(); } catch { data = null; }
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
   if (res.status === 401) {
     clearAccessToken();
     setSignedOut('Deine Google-Sitzung ist abgelaufen. Bitte melde dich erneut an.');
@@ -1044,7 +1504,29 @@ async function confirmDeleteTask(task) {
   }
 }
 
-// ---------- Map Search & Display ----------
+// ---------- Full-Screen Borderless Map Stage ----------
+async function renderMapStage() {
+  if (state.activeTab !== 'map') return;
+  mapStage.classList.add('open');
+  mapOverlayBar.classList.add('open');
+
+  if (state.mapError) {
+    showCaption(state.mapError, 4000, true);
+  }
+  if (state.mapTarget) {
+    mapSearchInput.value = state.mapLastQuery || state.mapTarget.shortLabel || '';
+    try {
+      await mountOrUpdateHoloMap(holoMap, state.mapTarget);
+    } catch (err) {
+      if (err?.code === 'QUOTA_EXCEEDED') triggerQuotaWarning();
+      state.mapError = err.message;
+      showCaption(err.message, 4000, true);
+    }
+  } else if (!state.mapLoading && !state.mapError && !state.mapLastQuery) {
+    searchAndOpenMap('Berlin');
+  }
+}
+
 async function searchAndOpenMap(query) {
   const clean = String(query || '').trim();
   if (!clean) {
@@ -1052,23 +1534,27 @@ async function searchAndOpenMap(query) {
     return;
   }
   state.mapLastQuery = clean;
+  mapSearchInput.value = clean;
   state.mapLoading = true;
   state.mapError = null;
   openTab('map');
+  showCaption(`Lade Karte: ${clean}...`);
   try {
     const found = await geocodePlace(clean);
     if (!found) {
       state.mapError = `Kein Ort für „${clean}“ gefunden.`;
-      state.mapTarget = null;
+      showCaption(state.mapError, 3500, true);
     } else {
       state.mapTarget = found;
       addLog('tool', `Karte geöffnet: ${found.formattedAddress}`);
+      showCaption(found.formattedAddress, 2400);
     }
   } catch (err) {
     state.mapError = err.message;
+    showCaption(err.message, 4000, true);
   } finally {
     state.mapLoading = false;
-    if (state.activeTab === 'map') renderDrawer();
+    if (state.activeTab === 'map') renderMapStage();
   }
 }
 
@@ -1116,24 +1602,40 @@ async function handleCommand(rawText) {
   addLog('user', text);
   state.history.push({ role: 'user', text });
 
-  // Instant deterministic display switching (works immediately!)
   const local = detectLocalCommandIntent(text);
+  const hasAiBackend =
+    state.groqConfigured ||
+    state.openRouterConfigured ||
+    state.localLlmConfigured ||
+    state.geminiConfigured;
+  if (local?.type === 'hangup') {
+    endCall();
+    return;
+  }
+  if (local?.type === 'vision') {
+    if (local.action === 'camera') await startVideoCall();
+    else if (local.action === 'screen') await startScreenCall();
+    else {
+      stopVisionStream();
+      await speakText('Kamera und Bildschirmübertragung wurden beendet.');
+    }
+    return;
+  }
+  if (local?.type === 'pip') {
+    await openFloatingPipWindow();
+    await speakText('Das schwebende Fenster ist aktiv.');
+    return;
+  }
   if (local?.type === 'panel') {
-    if (local.panel === 'standby') {
-      openTab('standby');
-      if (!state.geminiConfigured) {
-        showCaption('Standby aktiv.', 1800);
-        setMode('ready');
-        return;
-      }
-    } else {
-      openTab(local.panel);
+    openTab(local.panel);
+    if (!hasAiBackend) {
+      await speakText(local.panel === 'standby' ? 'Standby aktiv.' : 'Bereich geöffnet.');
+      return;
     }
   } else if (local?.type === 'map') {
     await searchAndOpenMap(local.query);
-    if (!state.geminiConfigured) {
-      setMode('ready');
-      showCaption(state.mapTarget ? `Karte: ${state.mapTarget.shortLabel}` : (state.mapError || 'Karte geöffnet'), 3000);
+    if (!hasAiBackend) {
+      await speakText(state.mapTarget ? `Hier ist die Karte von ${state.mapTarget.shortLabel}.` : 'Karte geöffnet.');
       return;
     }
   }
@@ -1145,12 +1647,19 @@ async function handleCommand(rawText) {
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
 
+    // Automatically attach live camera or screen frame during Video/Screen calls
+    const liveFrame = state.visionMode !== 'none' ? captureVisionFrame(1024) : null;
+
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers,
       body: JSON.stringify({
         message: text,
         history: state.history.slice(-8),
+        aiProvider: state.aiProvider,
+        imageBase64: liveFrame?.base64 || undefined,
+        imageMimeType: liveFrame?.mimeType || undefined,
+        visionMode: liveFrame ? state.visionMode : undefined,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin',
         localTime: new Date().toLocaleString('de-DE', {
           weekday: 'long',
@@ -1211,8 +1720,8 @@ async function handleCommand(rawText) {
     }
   } catch (err) {
     addLog('tool', err.message);
-    setMode('ready');
     showCaption(err.message, 4500, true);
+    await speakText(err.message);
   }
 }
 
@@ -1241,18 +1750,26 @@ function buildGoogleSignInButton() {
   ]);
 }
 
-// ---------- Tabs & Holographic Display Card ----------
+// ---------- Tabs, Full-Screen Map Stage & Holographic Cards ----------
 function openTab(tab) {
   const target = tab || 'standby';
-  if (state.activeTab === 'map' && target !== 'map') {
-    resetMapRef();
-  }
   state.activeTab = target;
   menuSheet.classList.remove('open');
+
+  if (target === 'map') {
+    drawer.classList.remove('open');
+    renderMapStage();
+    return;
+  }
+
+  mapStage.classList.remove('open');
+  mapOverlayBar.classList.remove('open');
+
   if (target === 'standby') {
     drawer.classList.remove('open');
     return;
   }
+
   if (target === 'emails' && !state.needsAuth && state.emails.length === 0 && !state.emailsLoading) {
     refreshEmails();
   }
@@ -1268,75 +1785,6 @@ function openTab(tab) {
 
 function renderDrawer() {
   drawerBody.replaceChildren();
-
-  if (state.activeTab === 'map') {
-    drawerTitle.textContent = state.mapTarget?.shortLabel
-      ? `KARTE // ${state.mapTarget.shortLabel.toUpperCase()}`
-      : 'INTERAKTIVE KARTE';
-
-    const searchIn = el('input', {
-      type: 'text',
-      className: 'field',
-      placeholder: 'Stadt oder Adresse suchen (z.B. Berlin, Brandenburger Tor)...',
-      value: state.mapLastQuery || '',
-    });
-    const form = el(
-      'form',
-      {
-        className: 'toolbar-row',
-        onSubmit: (e) => {
-          e.preventDefault();
-          const q = searchIn.value.trim();
-          if (q) searchAndOpenMap(q);
-        },
-      },
-      [
-        searchIn,
-        el('button', { type: 'submit', className: 'dock-btn primary', textContent: 'Suchen' }),
-      ]
-    );
-    drawerBody.appendChild(form);
-
-    if (state.mapError) {
-      drawerBody.appendChild(el('div', { className: 'notice-box', textContent: state.mapError }));
-    }
-
-    const mapWrap = el('div', { className: 'holo-map-wrap' });
-    const mapDiv = el('div', { id: 'holoMap' });
-    mapWrap.appendChild(mapDiv);
-    drawerBody.appendChild(mapWrap);
-
-    if (state.mapLoading) {
-      drawerBody.appendChild(el('div', { className: 'card-meta', textContent: 'Suche Koordinaten...' }));
-    } else if (state.mapTarget) {
-      drawerBody.appendChild(
-        el('div', { className: 'stat-row' }, [
-          el('span', { className: 'card-body', textContent: state.mapTarget.formattedAddress }),
-          el('span', {
-            className: 'holo-map-coords',
-            textContent: `${state.mapTarget.lat.toFixed(4)}, ${state.mapTarget.lng.toFixed(4)}`,
-          }),
-        ])
-      );
-      mountOrUpdateHoloMap(mapDiv, state.mapTarget).catch((err) => {
-        if (err?.code === 'QUOTA_EXCEEDED') triggerQuotaWarning();
-        state.mapError = err.message;
-        drawerBody.appendChild(el('div', { className: 'notice-box', textContent: err.message }));
-      });
-    } else {
-      // Initial Berlin showcase via real geocoding when opened manually without query
-      drawerBody.appendChild(
-        el('div', {
-          className: 'card-meta',
-          textContent: 'Sage z.B. „Öffne mir Berlin“ oder gib oben einen Ort ein.',
-        })
-      );
-      if (!state.mapLoading && !state.mapError && !state.mapLastQuery) {
-        searchAndOpenMap('Berlin');
-      }
-    }
-    return;
-  }
 
   if (state.activeTab === 'emails') {
     drawerTitle.textContent = 'GMAIL-POSTFACH';
@@ -1375,7 +1823,10 @@ function renderDrawer() {
               type: 'button',
               className: 'ghost-btn',
               textContent: 'Zurück',
-              onClick: () => { state.selectedEmail = null; renderDrawer(); },
+              onClick: () => {
+                state.selectedEmail = null;
+                renderDrawer();
+              },
             }),
           ]),
           el('div', { className: 'card-body', style: 'white-space:pre-wrap;', textContent: m.body || m.snippet || '' }),
@@ -1438,7 +1889,6 @@ function renderDrawer() {
 
   if (state.activeTab === 'calendar') {
     drawerTitle.textContent = 'KALENDER & TERMINE';
-    // Apple Calendar (.ics) works even before Google sign-in
     const icsInput = el('input', {
       type: 'file',
       accept: '.ics,text/calendar',
@@ -1466,7 +1916,11 @@ function renderDrawer() {
                 type: 'button',
                 className: 'ghost-btn',
                 textContent: 'Import leeren',
-                onClick: () => { state.appleEvents = []; saveAppleEvents(); renderDrawer(); },
+                onClick: () => {
+                  state.appleEvents = [];
+                  saveAppleEvents();
+                  renderDrawer();
+                },
               })
             : null,
         ]),
@@ -1597,7 +2051,10 @@ function renderDrawer() {
             type: 'button',
             className: `nav-tab${state.taskFilter === f ? ' active' : ''}`,
             textContent: f === 'open' ? 'Offen' : f === 'completed' ? 'Erledigt' : 'Alle',
-            onClick: () => { state.taskFilter = f; renderDrawer(); },
+            onClick: () => {
+              state.taskFilter = f;
+              renderDrawer();
+            },
           })
         ),
       ])
@@ -1720,7 +2177,7 @@ function renderDrawer() {
     ]);
     for (const c of state.whatsappContacts) {
       contactsCard.appendChild(
-        el('div', { className: 'stat-row', style: 'padding:5px 0;border-bottom:1px solid rgba(74,195,245,0.12);' }, [
+        el('div', { className: 'stat-row', style: 'padding:5px 0;' }, [
           el('span', { textContent: `${c.name} (${c.phone})` }),
           el('div', { style: 'display:flex;gap:6px;' }, [
             el('button', {
@@ -1728,7 +2185,10 @@ function renderDrawer() {
               className: 'ghost-btn',
               style: 'min-height:30px;padding:2px 8px;',
               textContent: 'Wählen',
-              onClick: () => { recipientIn.value = c.phone; syncWaHref(); },
+              onClick: () => {
+                recipientIn.value = c.phone;
+                syncWaHref();
+              },
             }),
             el('button', {
               type: 'button',
@@ -1783,7 +2243,7 @@ function renderDrawer() {
         el('img', {
           src: state.photoPreviewUrl,
           alt: 'Ausgewähltes Foto',
-          style: 'max-width:100%;max-height:220px;object-fit:contain;border-radius:4px;border:1px solid var(--holo-line);',
+          style: 'max-width:100%;max-height:220px;object-fit:contain;border-radius:6px;',
         })
       );
       pickerCard.appendChild(questionIn);
@@ -1834,43 +2294,201 @@ function renderDrawer() {
   }
 
   if (state.activeTab === 'voice') {
-    drawerTitle.textContent = 'STIMME & SYSTEM';
-    const voiceSel = el('select', { className: 'voice-select', 'aria-label': 'Grundstimme' }, [
-      ['Charon', 'Charon (tief)'],
-      ['Fenrir', 'Fenrir (markant)'],
-      ['Puck', 'Puck (lebendig)'],
-      ['Kore', 'Kore (klar)'],
-      ['Zephyr', 'Zephyr (sanft)'],
-    ].map(([val, label]) => el('option', { value: val, selected: state.voice === val, textContent: label })));
-    voiceSel.addEventListener('change', () => {
-      state.voice = voiceSel.value;
-      localStorage.setItem(VOICE_PREF_KEY, state.voice);
-      speakText(`Stimme auf ${state.voice} umgestellt.`);
+    drawerTitle.textContent = 'STIMME & KI-SYSTEM';
+
+    const aiStatus = [];
+    if (state.groqConfigured) aiStatus.push('Groq aktiv');
+    if (state.openRouterConfigured) aiStatus.push('OpenRouter aktiv');
+    if (state.localLlmConfigured) aiStatus.push('Lokale KI (ohne Limit) aktiv');
+    if (state.geminiConfigured) aiStatus.push('Gemini aktiv');
+    const ttsStatus = state.fishAudioConfigured
+      ? 'Fish Audio aktiv'
+      : state.geminiConfigured
+        ? 'Gemini Voice-Design aktiv'
+        : 'Browser-Stimme aktiv';
+
+    drawerBody.appendChild(
+      el('div', {
+        className: 'notice-box',
+        textContent: `KI: ${aiStatus.length ? aiStatus.join(' · ') : 'Noch kein KI-Schlüssel'} | Stimme: ${ttsStatus}. Geheime API-Keys (GROQ_API_KEY, OPENROUTER_API_KEY, FISH_AUDIO_API_KEY, GEMINI_API_KEY) oder LOCAL_LLM_URL hinterlegst du unter Settings → Secrets.`,
+      })
+    );
+
+    const providerSel = el(
+      'select',
+      { className: 'voice-select', 'aria-label': 'KI-Modell' },
+      [
+        ['auto', 'Automatisch (Multi-Anbieter Fallback)'],
+        ['groq', 'Groq (Llama 3.3 + Llama 4 Scout Vision)'],
+        ['openrouter', 'OpenRouter (openrouter/free + Vision)'],
+        ['local', 'Lokale KI (Ollama / LM Studio — kein Limit)'],
+        ['gemini', 'Google Gemini'],
+      ].map(([val, label]) => el('option', { value: val, selected: state.aiProvider === val, textContent: label }))
+    );
+    providerSel.addEventListener('change', () => {
+      state.aiProvider = providerSel.value;
+      localStorage.setItem(AI_PROVIDER_KEY, state.aiProvider);
     });
 
-    const styleIn = el('textarea', {
-      className: 'textarea',
-      placeholder: 'Eigene Jarvis-Stimme beschreiben (z.B. Ruhige, tiefe Butler-Stimme auf Deutsch)...',
+    const fishIdIn = el('input', {
+      type: 'text',
+      className: 'field',
+      placeholder: 'Fish Audio Voice ID (z.B. 802e3bc2b27e49c2995d23ef70e6ac89)...',
+      value: state.fishVoiceId,
     });
-    styleIn.value = state.voiceStyle;
 
     drawerBody.appendChild(
       el('div', { className: 'list-card' }, [
-        el('div', { className: 'card-title', textContent: 'Eigene Jarvis-Stimme gestalten' }),
+        el('div', { className: 'card-title', textContent: 'KI-Anbieter & Fish Audio Stimme' }),
+        el('div', { className: 'stat-row' }, [el('span', { textContent: 'KI-Engine' }), providerSel]),
         el('div', { className: 'stat-row' }, [
-          el('span', { textContent: 'Grundstimme' }),
-          voiceSel,
+          el('span', { textContent: 'Fish Audio Voice ID' }),
+          fishIdIn,
         ]),
+        el('div', { className: 'toolbar-row' }, [
+          el('button', {
+            type: 'button',
+            className: 'dock-btn primary',
+            textContent: 'Voice ID speichern & testen',
+            onClick: () => {
+              state.fishVoiceId = fishIdIn.value.trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+              fishIdIn.value = state.fishVoiceId;
+              localStorage.setItem(FISH_VOICE_ID_KEY, state.fishVoiceId);
+              speakText('Guten Tag. Ich spreche jetzt mit deiner gewählten Jarvis-Stimme.');
+            },
+          }),
+          el('button', {
+            type: 'button',
+            className: 'ghost-btn',
+            textContent: 'Leeren',
+            onClick: () => {
+              state.fishVoiceId = '';
+              fishIdIn.value = '';
+              localStorage.removeItem(FISH_VOICE_ID_KEY);
+            },
+          }),
+        ]),
+      ])
+    );
+
+    const voiceSel = el(
+      'select',
+      { className: 'voice-select', 'aria-label': 'Grundstimme' },
+      [
+        ['Charon', 'Charon (tief & souverän)'],
+        ['Fenrir', 'Fenrir (markant & kraftvoll)'],
+        ['Puck', 'Puck (lebendig)'],
+        ['Kore', 'Kore (klar & präzise)'],
+        ['Zephyr', 'Zephyr (ruhig & warm)'],
+      ].map(([val, label]) => el('option', { value: val, selected: state.voice === val, textContent: label }))
+    );
+
+    const styleIn = el('textarea', {
+      className: 'textarea',
+      placeholder: 'Eigene Jarvis-Stimme beschreiben (z.B. Souveräne, tiefe deutsche Butler-Stimme)...',
+    });
+    styleIn.value = state.voiceStyle;
+
+    const pitchValLabel = el('span', { className: 'card-meta', textContent: `${state.voicePitch.toFixed(2)}` });
+    const pitchRange = el('input', {
+      type: 'range',
+      className: 'range-input',
+      min: '0.75',
+      max: '1.25',
+      step: '0.02',
+      value: String(state.voicePitch),
+    });
+    pitchRange.addEventListener('input', () => {
+      state.voicePitch = clampNum(pitchRange.value, 0.75, 1.25, 0.9);
+      pitchValLabel.textContent = state.voicePitch.toFixed(2);
+    });
+
+    const rateValLabel = el('span', { className: 'card-meta', textContent: `${state.voiceRate.toFixed(2)}x` });
+    const rateRange = el('input', {
+      type: 'range',
+      className: 'range-input',
+      min: '0.85',
+      max: '1.20',
+      step: '0.02',
+      value: String(state.voiceRate),
+    });
+    rateRange.addEventListener('input', () => {
+      state.voiceRate = clampNum(rateRange.value, 0.85, 1.2, 0.98);
+      rateValLabel.textContent = `${state.voiceRate.toFixed(2)}x`;
+    });
+
+    const browserVoices = state.browserVoices.length ? state.browserVoices : loadBrowserVoices();
+    const browserSel = el(
+      'select',
+      { className: 'voice-select', 'aria-label': 'Systemstimme' },
+      [
+        el('option', { value: '', selected: !state.browserVoiceName, textContent: 'Automatisch (beste deutsche Stimme)' }),
+        ...browserVoices.map((v) =>
+          el('option', {
+            value: v.name,
+            selected: state.browserVoiceName === v.name,
+            textContent: `${v.name} (${v.lang})`,
+          })
+        ),
+      ]
+    );
+    browserSel.addEventListener('change', () => {
+      state.browserVoiceName = browserSel.value;
+      localStorage.setItem(BROWSER_VOICE_KEY, state.browserVoiceName);
+    });
+
+    const presetRow = el(
+      'div',
+      { className: 'toolbar-row' },
+      VOICE_PRESETS.map((p) =>
+        el('button', {
+          type: 'button',
+          className: 'ghost-btn',
+          textContent: p.label,
+          onClick: () => {
+            state.voice = p.voice;
+            state.voiceStyle = p.style;
+            state.voicePitch = p.pitch;
+            state.voiceRate = p.rate;
+            voiceSel.value = p.voice;
+            styleIn.value = p.style;
+            pitchRange.value = String(p.pitch);
+            pitchValLabel.textContent = p.pitch.toFixed(2);
+            rateRange.value = String(p.rate);
+            rateValLabel.textContent = `${p.rate.toFixed(2)}x`;
+            localStorage.setItem(VOICE_PREF_KEY, state.voice);
+            localStorage.setItem(VOICE_STYLE_KEY, state.voiceStyle);
+            localStorage.setItem(VOICE_PITCH_KEY, String(state.voicePitch));
+            localStorage.setItem(VOICE_RATE_KEY, String(state.voiceRate));
+            speakText(`Hallo. Ich spreche jetzt mit dem Stil ${p.label}.`);
+          },
+        })
+      )
+    );
+
+    drawerBody.appendChild(
+      el('div', { className: 'list-card' }, [
+        el('div', { className: 'card-title', textContent: 'Fallback & Stimmen-Feinanpassung' }),
+        presetRow,
+        el('div', { className: 'stat-row' }, [el('span', { textContent: 'Grundstimme (Gemini)' }), voiceSel]),
         styleIn,
+        el('div', { className: 'stat-row' }, [el('span', { textContent: 'Tonhöhe' }), pitchRange, pitchValLabel]),
+        el('div', { className: 'stat-row' }, [el('span', { textContent: 'Tempo' }), rateRange, rateValLabel]),
+        el('div', { className: 'stat-row' }, [el('span', { textContent: 'Geräte-Stimme' }), browserSel]),
         el('div', { className: 'toolbar-row' }, [
           el('button', {
             type: 'button',
             className: 'dock-btn primary',
             textContent: 'Speichern & testen',
             onClick: () => {
+              state.voice = voiceSel.value;
               state.voiceStyle = styleIn.value.trim().slice(0, 300);
+              localStorage.setItem(VOICE_PREF_KEY, state.voice);
               localStorage.setItem(VOICE_STYLE_KEY, state.voiceStyle);
-              speakText('Guten Tag. Meine neue Stimme ist aktiv.');
+              localStorage.setItem(VOICE_PITCH_KEY, String(state.voicePitch));
+              localStorage.setItem(VOICE_RATE_KEY, String(state.voiceRate));
+              localStorage.setItem(BROWSER_VOICE_KEY, state.browserVoiceName);
+              speakText('Guten Tag. Meine persönliche J.A.R.V.I.S. Stimme ist jetzt aktiv.');
             },
           }),
           el('button', {
@@ -1878,9 +2496,24 @@ function renderDrawer() {
             className: 'ghost-btn',
             textContent: 'Standard',
             onClick: () => {
+              const def = VOICE_PRESETS[0];
+              state.voice = def.voice;
               state.voiceStyle = '';
+              state.voicePitch = def.pitch;
+              state.voiceRate = def.rate;
+              state.browserVoiceName = '';
+              voiceSel.value = def.voice;
               styleIn.value = '';
+              pitchRange.value = String(def.pitch);
+              pitchValLabel.textContent = def.pitch.toFixed(2);
+              rateRange.value = String(def.rate);
+              rateValLabel.textContent = `${def.rate.toFixed(2)}x`;
+              browserSel.value = '';
               localStorage.removeItem(VOICE_STYLE_KEY);
+              localStorage.setItem(VOICE_PREF_KEY, state.voice);
+              localStorage.setItem(VOICE_PITCH_KEY, String(state.voicePitch));
+              localStorage.setItem(VOICE_RATE_KEY, String(state.voiceRate));
+              localStorage.removeItem(BROWSER_VOICE_KEY);
               speakText('Standardstimme wiederhergestellt.');
             },
           }),
@@ -1915,20 +2548,13 @@ function renderDrawer() {
             onClick: () => {
               openTab('standby');
               triggerIncomingCall({
-                title: 'Testanruf von Jarvis',
-                reason: 'Annehmen, um das Live-Gespräch zu starten.',
-                spokenSummary: 'Hallo. Der Anrufmodus funktioniert einwandfrei. Ich höre dir zu.',
+                title: 'Testanruf von J.A.R.V.I.S.',
+                reason: 'Annehmen, um das durchgehende Live-Telefonat zu starten.',
+                spokenSummary: 'Hallo. Das Live-Telefonat ist aktiv. Ich höre dir durchgehend zu.',
               });
             },
           }),
         ]),
-      ])
-    );
-
-    drawerBody.appendChild(
-      el('div', { className: 'notice-box' }, [
-        el('strong', { textContent: 'Wo gehören API-Keys hin? ' }),
-        'Aus Sicherheitsgründen niemals in ein Eingabefeld in der App! Lege deinen GEMINI_API_KEY (oder spätere Server-Schlüssel) direkt in AI Studio unter Settings → Secrets ab.',
       ])
     );
     return;
@@ -1951,7 +2577,9 @@ function renderDrawer() {
       ]);
       if (item.sources?.length) {
         entry.appendChild(
-          el('div', { className: 'source-links' },
+          el(
+            'div',
+            { className: 'source-links' },
             item.sources.map((s) =>
               el('a', { className: 'source-link', href: s.url, target: '_blank', rel: 'noopener noreferrer', textContent: s.title || 'Quelle' })
             )
@@ -1978,7 +2606,7 @@ function setSignedOut(noticeText = '') {
   state.tasks = [];
   syncMenuAuthState();
   if (noticeText) showCaption(noticeText, 4500, true);
-  if (state.activeTab !== 'standby') renderDrawer();
+  if (state.activeTab !== 'standby' && state.activeTab !== 'map') renderDrawer();
 }
 
 function setSignedIn(user) {
@@ -1986,7 +2614,7 @@ function setSignedIn(user) {
   state.user = user;
   syncMenuAuthState();
   refreshAllWorkspace();
-  if (state.activeTab !== 'standby') renderDrawer();
+  if (state.activeTab !== 'standby' && state.activeTab !== 'map') renderDrawer();
 }
 
 async function handleGoogleLogin() {
@@ -1998,9 +2626,10 @@ async function handleGoogleLogin() {
       setSignedIn(result.user);
     }
   } catch (err) {
-    const msg = err?.code === 'auth/popup-closed-by-user'
-      ? 'Anmeldung abgebrochen.'
-      : 'Pop-up wurde blockiert. Bitte erlaube Pop-ups und versuche es erneut.';
+    const msg =
+      err?.code === 'auth/popup-closed-by-user'
+        ? 'Anmeldung abgebrochen.'
+        : 'Pop-up wurde blockiert. Bitte erlaube Pop-ups und versuche es erneut.';
     showCaption(msg, 4000, true);
   }
 }
@@ -2015,7 +2644,7 @@ function toggleWakeWord() {
     showCaption('Wake-Word „Jarvis“ aktiv', 2200);
   } else {
     stopWakeWordListener();
-    setMode('ready');
+    if (!state.callActive) setMode('ready');
   }
   if (state.activeTab === 'voice') renderDrawer();
 }
@@ -2042,23 +2671,72 @@ menuAuthBtn.addEventListener('click', async () => {
 });
 menuWakeBtn.addEventListener('click', toggleWakeWord);
 
+mapBackBtn.addEventListener('click', () => openTab('standby'));
+mapSearchForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = mapSearchInput.value.trim();
+  if (q) searchAndOpenMap(q);
+});
+
 drawerCloseBtn.addEventListener('click', () => openTab('standby'));
-drawerMicBtn.addEventListener('click', () => startListening(false));
+drawerMicBtn.addEventListener('click', () => {
+  if (state.callActive) endCall();
+  else startCall();
+});
 
 liveCallBtn.addEventListener('click', () => {
-  ensureAudioContext();
-  stopWakeWordListener();
-  state.callActive = !state.callActive;
-  liveCallBtn.classList.toggle('live', state.callActive);
-  if (state.callActive) {
-    startListening(false);
-  } else {
-    stopMic();
-    stopSpeaking();
-    setMode('ready');
-    if (state.wakeWordEnabled) setTimeout(() => startWakeWordListener(), 400);
-  }
+  if (state.callActive) endCall();
+  else startCall();
 });
+videoCallBtn.addEventListener('click', () => {
+  if (state.visionMode === 'camera') stopVisionStream();
+  else startVideoCall();
+});
+screenCallBtn.addEventListener('click', () => {
+  if (state.visionMode === 'screen') stopVisionStream();
+  else startScreenCall();
+});
+
+menuVideoBtn.addEventListener('click', () => {
+  menuSheet.classList.remove('open');
+  if (state.visionMode === 'camera') stopVisionStream();
+  else startVideoCall();
+});
+menuScreenBtn.addEventListener('click', () => {
+  menuSheet.classList.remove('open');
+  if (state.visionMode === 'screen') stopVisionStream();
+  else startScreenCall();
+});
+menuPipBtn.addEventListener('click', () => {
+  menuSheet.classList.remove('open');
+  openFloatingPipWindow();
+});
+
+callCamBtn.addEventListener('click', () => {
+  if (state.visionMode === 'camera') stopVisionStream();
+  else startVideoCall();
+});
+callScreenBtn.addEventListener('click', () => {
+  if (state.visionMode === 'screen') stopVisionStream();
+  else startScreenCall();
+});
+callPipBtn.addEventListener('click', () => openFloatingPipWindow());
+callMuteBtn.addEventListener('click', toggleMuteInCall);
+callHangupBtn.addEventListener('click', endCall);
+
+visionFlipBtn.addEventListener('click', () => {
+  state.cameraFacing = state.cameraFacing === 'environment' ? 'user' : 'environment';
+  startVideoCall(state.cameraFacing);
+});
+visionInspectBtn.addEventListener('click', () => {
+  if (state.visionMode === 'none') return;
+  const prompt = state.visionMode === 'screen'
+    ? 'Schau auf meinen aktuellen Bildschirm und sag mir kurz, was du siehst und ob du mir dabei helfen kannst.'
+    : 'Schau durch meine Kamera und beschreibe kurz, was du gerade siehst.';
+  handleCommand(prompt);
+});
+visionAutoBtn.addEventListener('click', () => toggleVisionAutoWatch());
+visionStopBtn.addEventListener('click', () => stopVisionStream());
 
 cmdForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -2069,7 +2747,7 @@ cmdForm.addEventListener('submit', (e) => {
   handleCommand(val);
 });
 
-// Tapping the central neural orb directly toggles voice conversation!
+// Tapping the central neural orb starts a continuous phone call (or interrupts speech if Jarvis is talking)
 orbCanvas.addEventListener('click', (e) => {
   if (menuSheet.classList.contains('open')) {
     menuSheet.classList.remove('open');
@@ -2077,11 +2755,16 @@ orbCanvas.addEventListener('click', (e) => {
   }
   const cx = window.innerWidth / 2;
   const cy = window.innerHeight / 2;
-  if (Math.hypot(e.clientX - cx, e.clientY - cy) < Math.min(window.innerWidth, window.innerHeight) * 0.34) {
+  if (Math.hypot(e.clientX - cx, e.clientY - cy) < Math.min(window.innerWidth, window.innerHeight) * 0.36) {
     if (state.mode === 'speaking') {
       stopSpeaking();
-    } else {
-      startListening(false);
+      if (state.callActive && !state.micMuted) scheduleNextCallListen(150);
+    } else if (!state.callActive) {
+      startCall();
+    } else if (state.micMuted) {
+      toggleMuteInCall();
+    } else if (!listeningCycleActive && state.mode === 'ready') {
+      startListeningCycle();
     }
   }
 });
@@ -2117,12 +2800,21 @@ function downloadEventIcs(ev) {
   const end = toIcsStamp(ev.end || new Date(new Date(ev.start).getTime() + 3600000).toISOString()) || start;
   const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
   const ics = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//JARVIS//DE', 'BEGIN:VEVENT',
-    `UID:${Date.now()}@jarvis`, `DTSTAMP:${toIcsStamp(new Date().toISOString())}`,
-    `DTSTART:${start}`, `DTEND:${end}`, `SUMMARY:${esc(ev.title)}`,
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//JARVIS//DE',
+    'BEGIN:VEVENT',
+    `UID:${Date.now()}@jarvis`,
+    `DTSTAMP:${toIcsStamp(new Date().toISOString())}`,
+    `DTSTART:${start}`,
+    `DTEND:${end}`,
+    `SUMMARY:${esc(ev.title)}`,
     ev.location ? `LOCATION:${esc(ev.location)}` : '',
-    'END:VEVENT', 'END:VCALENDAR',
-  ].filter(Boolean).join('\r\n');
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ]
+    .filter(Boolean)
+    .join('\r\n');
   const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
   const a = el('a', { href: url, download: `${String(ev.title || 'termin').replace(/[^A-Za-z0-9_-]/g, '_')}.ics` });
   document.body.appendChild(a);
@@ -2167,7 +2859,11 @@ function playRingChime() {
     const ctx = ensureAudioContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    for (const [freq, offset] of [[587.33, 0], [880, 0.16], [1174.66, 0.32]]) {
+    for (const [freq, offset] of [
+      [587.33, 0],
+      [880, 0.16],
+      [1174.66, 0.32],
+    ]) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -2181,10 +2877,15 @@ function playRingChime() {
       osc.stop(now + offset + 0.48);
     }
     if (navigator.vibrate) navigator.vibrate([180, 120, 180]);
-  } catch { /* ignore */ }
+  } catch {
+    // ignore
+  }
 }
 function stopRingtone() {
-  if (ringTimer) { clearInterval(ringTimer); ringTimer = null; }
+  if (ringTimer) {
+    clearInterval(ringTimer);
+    ringTimer = null;
+  }
 }
 function triggerIncomingCall(callData) {
   state.incomingCallData = callData;
@@ -2201,15 +2902,13 @@ callDeclineBtn.addEventListener('click', () => {
   state.incomingCallData = null;
 });
 callAcceptBtn.addEventListener('click', () => {
-  ensureAudioContext();
   stopRingtone();
   incomingCallOverlay.classList.remove('open');
   const data = state.incomingCallData;
   state.incomingCallData = null;
-  state.callActive = true;
   const msg = data?.spokenSummary || data?.reason || 'Ich höre dir zu.';
   addLog('jarvis', msg);
-  speakText(msg);
+  startCall({ spokenGreeting: msg });
 });
 
 const PRIORITY_RE = /(dringend|wichtig|urgent|notfall|rechnung|mahnung|termin|klinik|frist|sofort|bestätigung)/i;
@@ -2240,11 +2939,13 @@ async function pollImportantEmails() {
       }
     }
     saveSeenMailIds(seenMailIds);
-  } catch { /* silent poll */ }
+  } catch {
+    // silent poll
+  }
 }
 setInterval(pollImportantEmails, 60000);
 
-// ---------- Centerpiece Neural Orb & Concentric Blueprint/Amber Rings ----------
+// ---------- Centerpiece Neural Orb & Concentric Holographic Rings ----------
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const NODE_COUNT = 120;
 const HALO_PARTICLES = 420;
@@ -2336,18 +3037,18 @@ function renderOrbFrame() {
 
   orbCtx.clearRect(0, 0, w, h);
 
-  // Soft outer ambient shadow aura separating the deep sapphire disc from white blueprint
+  // Soft outer sapphire glow fading cleanly into #000000 void
   const discR = coreR * 1.98;
   const outerAura = orbCtx.createRadialGradient(cx, cy, coreR * 0.9, cx, cy, discR * 1.24);
-  outerAura.addColorStop(0, 'rgba(6, 36, 68, 0.22)');
+  outerAura.addColorStop(0, 'rgba(6, 36, 68, 0.28)');
   outerAura.addColorStop(0.55, 'rgba(20, 88, 138, 0.14)');
-  outerAura.addColorStop(1, 'rgba(245, 250, 255, 0)');
+  outerAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
   orbCtx.fillStyle = outerAura;
   orbCtx.beginPath();
   orbCtx.arc(cx, cy, discR * 1.24, 0, Math.PI * 2);
   orbCtx.fill();
 
-  // Deep swirling blue energy wave cloud (organic outer lobes)
+  // Deep swirling blue energy wave cloud
   orbCtx.save();
   for (let layer = 0; layer < 3; layer++) {
     orbCtx.beginPath();
@@ -2375,77 +3076,27 @@ function renderOrbFrame() {
   }
   orbCtx.restore();
 
-  // Outer blueprint dashed circle & cardinal crosshair lines with glowing cyan dots
-  const bpR = discR * 1.24;
-  orbCtx.save();
-  orbCtx.strokeStyle = 'rgba(74, 162, 212, 0.48)';
-  orbCtx.lineWidth = 1;
-  orbCtx.setLineDash([4, 5]);
-  orbCtx.beginPath();
-  orbCtx.arc(cx, cy, bpR, 0, Math.PI * 2);
-  orbCtx.stroke();
-  orbCtx.setLineDash([]);
-
-  // Outer left/right sleek cyan bracket arcs
-  for (const side of [-1, 1]) {
-    const startA = side === -1 ? Math.PI - 0.56 : -0.56;
-    const endA = side === -1 ? Math.PI + 0.56 : 0.56;
-    orbCtx.strokeStyle = 'rgba(72, 180, 228, 0.75)';
-    orbCtx.lineWidth = 2;
-    orbCtx.beginPath();
-    orbCtx.arc(cx, cy, bpR * 1.15, startA, endA);
-    orbCtx.stroke();
-    orbCtx.lineWidth = 1;
-    orbCtx.beginPath();
-    orbCtx.arc(cx, cy, bpR * 1.19, startA * 0.9, endA * 0.9);
-    orbCtx.stroke();
-
-    // Glowing cyan node dot on left/right equator
-    const nx = cx + side * bpR * 1.15;
-    const ny = cy;
-    const nGlow = orbCtx.createRadialGradient(nx, ny, 0, nx, ny, 14);
-    nGlow.addColorStop(0, 'rgba(162, 234, 255, 1)');
-    nGlow.addColorStop(0.35, 'rgba(74, 195, 245, 0.55)');
-    nGlow.addColorStop(1, 'rgba(74, 195, 245, 0)');
-    orbCtx.fillStyle = nGlow;
-    orbCtx.beginPath();
-    orbCtx.arc(nx, ny, 14, 0, Math.PI * 2);
-    orbCtx.fill();
-  }
-
-  // Cardinal crosshair hairlines
-  orbCtx.strokeStyle = 'rgba(94, 174, 218, 0.45)';
-  orbCtx.lineWidth = 1;
-  orbCtx.beginPath();
-  orbCtx.moveTo(cx - bpR * 1.28, cy);
-  orbCtx.lineTo(cx - coreR * 1.12, cy);
-  orbCtx.moveTo(cx + coreR * 1.12, cy);
-  orbCtx.lineTo(cx + bpR * 1.28, cy);
-  orbCtx.moveTo(cx, cy - bpR * 1.14);
-  orbCtx.lineTo(cx, cy - coreR * 1.12);
-  orbCtx.moveTo(cx, cy + coreR * 1.12);
-  orbCtx.lineTo(cx, cy + bpR * 1.14);
-  orbCtx.stroke();
-  orbCtx.restore();
-
   // Concentric glowing cyan & amber-orange segmented orbital rings
   const rotSlow = reducedMotion ? 0 : t * (state.mode === 'thinking' ? 0.55 : state.mode === 'speaking' ? 0.24 : 0.08);
   const rotRev = reducedMotion ? 0 : -t * (state.mode === 'listening' ? 0.35 : 0.11);
 
   orbCtx.save();
-  // Cyan segmented outer technical arcs
   const cyanArcR = coreR * 1.84;
   orbCtx.strokeStyle = state.mode === 'listening' ? 'rgba(52, 211, 153, 0.85)' : 'rgba(98, 212, 255, 0.78)';
   orbCtx.lineWidth = 3.2 + energy * 1.6;
   orbCtx.shadowColor = state.mode === 'listening' ? '#34d399' : '#4ac3f5';
   orbCtx.shadowBlur = 12 + energy * 10;
-  for (const [a0, a1] of [[0.35, 0.92], [1.95, 2.55], [3.55, 4.18], [5.05, 5.65]]) {
+  for (const [a0, a1] of [
+    [0.35, 0.92],
+    [1.95, 2.55],
+    [3.55, 4.18],
+    [5.05, 5.65],
+  ]) {
     orbCtx.beginPath();
     orbCtx.arc(cx, cy, cyanArcR, a0 + rotRev, a1 + rotRev);
     orbCtx.stroke();
   }
 
-  // Thin crisp inner cyan track
   orbCtx.shadowBlur = 0;
   orbCtx.strokeStyle = 'rgba(130, 216, 255, 0.38)';
   orbCtx.lineWidth = 1;
@@ -2453,20 +3104,24 @@ function renderOrbFrame() {
   orbCtx.arc(cx, cy, coreR * 1.62, 0, Math.PI * 2);
   orbCtx.stroke();
 
-  // Precision AMBER-ORANGE segmented ring (signature reference accent!)
   const amberR = coreR * 1.48;
   orbCtx.strokeStyle = `rgba(245, 162, 48, ${0.78 + energy * 0.22})`;
   orbCtx.lineWidth = 2.2 + energy * 1.2;
   orbCtx.shadowColor = 'rgba(245, 162, 48, 0.85)';
   orbCtx.shadowBlur = 10 + energy * 10;
-  for (const [a0, a1] of [[0.18, 0.72], [1.18, 1.78], [2.42, 3.05], [3.55, 4.28], [4.95, 5.58]]) {
+  for (const [a0, a1] of [
+    [0.18, 0.72],
+    [1.18, 1.78],
+    [2.42, 3.05],
+    [3.55, 4.28],
+    [4.95, 5.58],
+  ]) {
     orbCtx.beginPath();
     orbCtx.arc(cx, cy, amberR, a0 + rotSlow, a1 + rotSlow);
     orbCtx.stroke();
   }
   orbCtx.shadowBlur = 0;
 
-  // Fine dotted cyan tick ring
   orbCtx.strokeStyle = 'rgba(136, 224, 255, 0.52)';
   orbCtx.lineWidth = 1.6;
   orbCtx.setLineDash([2, 8]);
@@ -2475,16 +3130,16 @@ function renderOrbFrame() {
   orbCtx.stroke();
   orbCtx.setLineDash([]);
 
-  // Voice-reactive radial frequency spikes around the core
   if (energy > 0.025) {
     for (let i = 0; i < 48; i++) {
       const a = (i / 48) * Math.PI * 2 + rotSlow * 0.5;
       const amp = state.freqBins[i] || 0;
       const r0 = coreR * 1.12;
       const r1 = r0 + 5 + amp * 34;
-      orbCtx.strokeStyle = state.mode === 'listening'
-        ? `rgba(110, 231, 183, ${0.35 + amp * 0.65})`
-        : `rgba(130, 220, 255, ${0.35 + amp * 0.65})`;
+      orbCtx.strokeStyle =
+        state.mode === 'listening'
+          ? `rgba(110, 231, 183, ${0.35 + amp * 0.65})`
+          : `rgba(130, 220, 255, ${0.35 + amp * 0.65})`;
       orbCtx.lineWidth = 2;
       orbCtx.beginPath();
       orbCtx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
@@ -2493,7 +3148,6 @@ function renderOrbFrame() {
     }
   }
 
-  // 4 Glowing Amber Cardinal Flare Nodes
   for (let i = 0; i < 4; i++) {
     const a = i * (Math.PI / 2);
     const fr = amberR + (i % 2 === 0 ? 12 : 18);
@@ -2510,29 +3164,18 @@ function renderOrbFrame() {
   }
   orbCtx.restore();
 
-  // Swirled ambient cloud dust
   for (const d of haloCloud) {
     if (!reducedMotion) d.ang += d.speed * (1 + energy * 2.2);
-    const rr = coreR * d.dist + (energy * 12);
+    const rr = coreR * d.dist + energy * 12;
     const px = cx + Math.cos(d.ang) * rr;
     const py = cy + Math.sin(d.ang) * rr;
-    orbCtx.fillStyle = d.hue === 'amber'
-      ? `rgba(255, 200, 120, ${d.alpha * 0.7})`
-      : `rgba(140, 224, 255, ${d.alpha * 0.7})`;
+    orbCtx.fillStyle = d.hue === 'amber' ? `rgba(255, 200, 120, ${d.alpha * 0.7})` : `rgba(140, 224, 255, ${d.alpha * 0.7})`;
     orbCtx.beginPath();
     orbCtx.arc(px, py, d.size, 0, Math.PI * 2);
     orbCtx.fill();
   }
 
-  // Inner Translucent Sapphire Core Sphere
-  const sphereGrad = orbCtx.createRadialGradient(
-    cx - coreR * 0.22,
-    cy - coreR * 0.22,
-    coreR * 0.08,
-    cx,
-    cy,
-    coreR
-  );
+  const sphereGrad = orbCtx.createRadialGradient(cx - coreR * 0.22, cy - coreR * 0.22, coreR * 0.08, cx, cy, coreR);
   sphereGrad.addColorStop(0, '#0a2d52');
   sphereGrad.addColorStop(0.62, '#061d36');
   sphereGrad.addColorStop(0.92, '#0d4675');
@@ -2542,10 +3185,7 @@ function renderOrbFrame() {
   orbCtx.arc(cx, cy, coreR, 0, Math.PI * 2);
   orbCtx.fill();
 
-  // Rim light around the inner sphere
-  orbCtx.strokeStyle = state.mode === 'listening'
-    ? 'rgba(110, 231, 183, 0.85)'
-    : 'rgba(155, 232, 255, 0.88)';
+  orbCtx.strokeStyle = state.mode === 'listening' ? 'rgba(110, 231, 183, 0.85)' : 'rgba(155, 232, 255, 0.88)';
   orbCtx.lineWidth = 2 + energy * 1.4;
   orbCtx.shadowColor = state.mode === 'listening' ? '#34d399' : '#4ac3f5';
   orbCtx.shadowBlur = 16 + energy * 16;
@@ -2554,26 +3194,16 @@ function renderOrbFrame() {
   orbCtx.stroke();
   orbCtx.shadowBlur = 0;
 
-  // Inner delicate latitude/longitude ellipse ribbons
   orbCtx.save();
   orbCtx.strokeStyle = 'rgba(130, 224, 255, 0.34)';
   orbCtx.lineWidth = 1;
   for (let i = 0; i < 3; i++) {
     orbCtx.beginPath();
-    orbCtx.ellipse(
-      cx,
-      cy,
-      coreR * 1.04,
-      coreR * (0.28 + i * 0.24),
-      rotSlow * 1.2 + i * 0.85,
-      0,
-      Math.PI * 2
-    );
+    orbCtx.ellipse(cx, cy, coreR * 1.04, coreR * (0.28 + i * 0.24), rotSlow * 1.2 + i * 0.85, 0, Math.PI * 2);
     orbCtx.stroke();
   }
   orbCtx.restore();
 
-  // 3D Neural Constellation Lattice inside the Sphere
   if (!reducedMotion) {
     orbRotY += state.mode === 'speaking' ? 0.012 : state.mode === 'thinking' ? 0.018 : 0.0032;
   }
@@ -2599,7 +3229,6 @@ function renderOrbFrame() {
     });
   }
 
-  // Constellation edges
   const maxDistSq = (coreR * 0.44) ** 2;
   orbCtx.lineWidth = 0.75;
   for (let i = 0; i < proj.length; i++) {
@@ -2611,9 +3240,8 @@ function renderOrbFrame() {
       const dSq = (a.sx - b.sx) ** 2 + (a.sy - b.sy) ** 2;
       if (dSq < maxDistSq) {
         const alpha = (1 - dSq / maxDistSq) * (0.34 + energy * 0.32);
-        orbCtx.strokeStyle = state.mode === 'listening'
-          ? `rgba(110, 231, 183, ${alpha})`
-          : `rgba(150, 228, 255, ${alpha})`;
+        orbCtx.strokeStyle =
+          state.mode === 'listening' ? `rgba(110, 231, 183, ${alpha})` : `rgba(150, 228, 255, ${alpha})`;
         orbCtx.beginPath();
         orbCtx.moveTo(a.sx, a.sy);
         orbCtx.lineTo(b.sx, b.sy);
@@ -2622,7 +3250,6 @@ function renderOrbFrame() {
     }
   }
 
-  // Constellation nodes
   for (const pt of proj) {
     const depth = (1 - pt.z) * 0.5;
     const alpha = Math.max(0.18, Math.min(1, depth * 0.95 + 0.12));
@@ -2639,15 +3266,514 @@ function renderOrbFrame() {
   requestAnimationFrame(renderOrbFrame);
 }
 
+// ---------- Video Call, Screen Call, Floating PiP & Background KeepAlive ----------
+let visionStream = null;
+let visionAutoTimer = null;
+let lastAutoHash = null;
+let wakeLockRef = null;
+let keepAliveOsc = null;
+let docPipWin = null;
+let docPipEls = null;
+let canvasPipVideo = null;
+let canvasPipDrawTimer = null;
+
+function stopVisionStream() {
+  if (visionAutoTimer) {
+    clearInterval(visionAutoTimer);
+    visionAutoTimer = null;
+  }
+  state.visionAutoWatch = false;
+  visionAutoBtn.textContent = 'Auto: AUS';
+  visionAutoBtn.classList.remove('active');
+  lastAutoHash = null;
+
+  if (visionStream) {
+    visionStream.getTracks().forEach((t) => {
+      try {
+        t.stop();
+      } catch {
+        // ignore
+      }
+    });
+    visionStream = null;
+  }
+  visionVideo.srcObject = null;
+  state.visionMode = 'none';
+  visionPipWrap.classList.remove('open');
+  visionFlipBtn.style.display = 'none';
+  updateCallBar();
+}
+
+async function startVideoCall(facingOverride) {
+  ensureAudioContext();
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showCaption('Kamera wird von diesem Browser nicht unterstützt.', 3500, true);
+    return;
+  }
+  const facing = facingOverride || state.cameraFacing;
+  stopVisionStream();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
+    visionStream = stream;
+    visionVideo.srcObject = stream;
+    await visionVideo.play().catch(() => {});
+    state.visionMode = 'camera';
+    visionFlipBtn.style.display = 'inline-block';
+    visionPipWrap.classList.add('open');
+    stream.getVideoTracks().forEach((track) => {
+      track.onended = () => stopVisionStream();
+    });
+    updateCallBar();
+    if (!state.callActive) {
+      await startCall({ spokenGreeting: 'Videoanruf verbunden. Ich sehe jetzt deine Kamera und höre dir zu.' });
+    } else {
+      showCaption('Kamera aktiv — frag mich einfach, was ich sehe.', 2600);
+    }
+  } catch {
+    showCaption('Kamerazugriff wurde abgelehnt oder ist nicht verfügbar.', 3600, true);
+  }
+}
+
+async function startScreenCall() {
+  ensureAudioContext();
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    showCaption('Bildschirmfreigabe wird auf diesem Gerät/Browser nicht unterstützt.', 4000, true);
+    return;
+  }
+  stopVisionStream();
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { cursor: 'always' },
+      audio: false,
+    });
+    visionStream = stream;
+    visionVideo.srcObject = stream;
+    await visionVideo.play().catch(() => {});
+    state.visionMode = 'screen';
+    visionFlipBtn.style.display = 'none';
+    visionPipWrap.classList.add('open');
+    stream.getVideoTracks().forEach((track) => {
+      track.onended = () => stopVisionStream();
+    });
+    updateCallBar();
+    if (!state.callActive) {
+      await startCall({ spokenGreeting: 'Bildschirm-Anruf aktiv. Ich sehe jetzt deinen Bildschirm und bleibe auch im Hintergrund erreichbar.' });
+    } else {
+      showCaption('Bildschirm wird geteilt — ich kann sehen, was auf deinem Display passiert.', 2800);
+    }
+  } catch {
+    showCaption('Bildschirmfreigabe abgebrochen.', 3000);
+  }
+}
+
+function captureVisionFrame(maxDim = 1024) {
+  if (state.visionMode === 'none' || !visionVideo || visionVideo.readyState < 2) return null;
+  const vw = visionVideo.videoWidth;
+  const vh = visionVideo.videoHeight;
+  if (!vw || !vh) return null;
+  const scale = Math.min(1, maxDim / Math.max(vw, vh));
+  const w = Math.max(1, Math.round(vw * scale));
+  const h = Math.max(1, Math.round(vh * scale));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(visionVideo, 0, 0, w, h);
+  const dataUrl = c.toDataURL('image/jpeg', 0.8);
+  return { base64: dataUrl.split(',')[1] || '', mimeType: 'image/jpeg' };
+}
+
+function computeFrameSignature() {
+  if (!visionVideo || visionVideo.readyState < 2 || !visionVideo.videoWidth) return null;
+  const c = document.createElement('canvas');
+  c.width = 24;
+  c.height = 16;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(visionVideo, 0, 0, 24, 16);
+  const data = ctx.getImageData(0, 0, 24, 16).data;
+  const luma = new Uint8Array(24 * 16);
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    luma[p] = (data[i] * 77 + data[i + 1] * 150 + data[i + 2] * 29) >> 8;
+  }
+  return luma;
+}
+
+function toggleVisionAutoWatch() {
+  if (state.visionMode === 'none') return;
+  state.visionAutoWatch = !state.visionAutoWatch;
+  visionAutoBtn.textContent = state.visionAutoWatch ? 'Auto: AN' : 'Auto: AUS';
+  visionAutoBtn.classList.toggle('active', state.visionAutoWatch);
+  if (visionAutoTimer) {
+    clearInterval(visionAutoTimer);
+    visionAutoTimer = null;
+  }
+  if (state.visionAutoWatch) {
+    lastAutoHash = computeFrameSignature();
+    visionAutoTimer = setInterval(() => {
+      if (!state.visionAutoWatch || state.visionMode === 'none' || state.mode !== 'ready') return;
+      const sig = computeFrameSignature();
+      if (!sig) return;
+      if (lastAutoHash) {
+        let diff = 0;
+        for (let i = 0; i < sig.length; i++) diff += Math.abs(sig[i] - lastAutoHash[i]);
+        const avgDiff = diff / sig.length;
+        if (avgDiff < 14) return;
+      }
+      lastAutoHash = sig;
+      const prompt = state.visionMode === 'screen'
+        ? 'Auf dem Bildschirm hat sich etwas geändert. Fasse in einem kurzen Satz zusammen, was du neu siehst und ob du helfen kannst.'
+        : 'In der Kamera hat sich etwas verändert. Nenne kurz in einem Satz, was du siehst.';
+      handleCommand(prompt);
+    }, 12000);
+    showCaption('Automatische Erkennung aktiv.', 2200);
+  }
+}
+
+async function acquireCallKeepAlive() {
+  // 1. Screen Wake Lock (prevents mobile/desktop sleep during active call)
+  if ('wakeLock' in navigator && !wakeLockRef) {
+    try {
+      wakeLockRef = await navigator.wakeLock.request('screen');
+      wakeLockRef.addEventListener('release', () => {
+        wakeLockRef = null;
+      });
+    } catch {
+      // ignore if unsupported
+    }
+  }
+  // 2. Sub-audible AudioContext keepalive so background tabs do not throttle mic/audio loop
+  const ctx = ensureAudioContext();
+  if (ctx && !keepAliveOsc) {
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 120;
+      gain.gain.value = 0.00004;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      keepAliveOsc = osc;
+    } catch {
+      // ignore
+    }
+  }
+  // 3. OS MediaSession widget so controls remain accessible outside the website
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: 'J.A.R.V.I.S. Live-Anruf',
+        artist: state.visionMode === 'screen' ? 'Bildschirm aktiv' : state.visionMode === 'camera' ? 'Video aktiv' : 'Sprachverbindung',
+        album: 'J.A.R.V.I.S. // CALL LINK',
+      });
+      navigator.mediaSession.playbackState = 'playing';
+      navigator.mediaSession.setActionHandler('pause', () => {
+        if (state.callActive && !state.micMuted) toggleMuteInCall();
+      });
+      navigator.mediaSession.setActionHandler('play', () => {
+        if (state.callActive && state.micMuted) toggleMuteInCall();
+      });
+      navigator.mediaSession.setActionHandler('stop', () => endCall());
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function releaseCallKeepAlive() {
+  if (wakeLockRef) {
+    wakeLockRef.release().catch(() => {});
+    wakeLockRef = null;
+  }
+  if (keepAliveOsc) {
+    try {
+      keepAliveOsc.stop();
+      keepAliveOsc.disconnect();
+    } catch {
+      // ignore
+    }
+    keepAliveOsc = null;
+  }
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.playbackState = 'none';
+    } catch {
+      // ignore
+    }
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.callActive) {
+    acquireCallKeepAlive();
+  }
+  if (document.hidden && state.callActive && !state.micMuted && state.mode === 'ready') {
+    // Switch active SpeechRecognition over to MediaRecorder VAD so background listening continues seamlessly
+    if (recognition) {
+      stopListeningOnly();
+      scheduleNextCallListen(150);
+    }
+  }
+});
+
+function syncPipUi() {
+  if (docPipEls && docPipWin && !docPipWin.closed) {
+    docPipEls.timer.textContent = callTimer.textContent;
+    docPipEls.status.textContent = callStateText.textContent;
+    docPipEls.muteBtn.textContent = state.micMuted ? 'Mikro an' : 'Stumm';
+    docPipEls.dot.style.background = state.micMuted
+      ? '#94a3b8'
+      : state.mode === 'speaking'
+        ? '#4ac3f5'
+        : state.mode === 'thinking'
+          ? '#f5a230'
+          : '#34d399';
+  }
+}
+
+function closeFloatingPipWindow() {
+  state.pipActive = false;
+  if (canvasPipDrawTimer) {
+    clearInterval(canvasPipDrawTimer);
+    canvasPipDrawTimer = null;
+  }
+  if (docPipWin && !docPipWin.closed) {
+    try {
+      docPipWin.close();
+    } catch {
+      // ignore
+    }
+  }
+  docPipWin = null;
+  docPipEls = null;
+  if (document.pictureInPictureElement) {
+    document.exitPictureInPicture().catch(() => {});
+  }
+  if (canvasPipVideo) {
+    try {
+      canvasPipVideo.pause();
+      canvasPipVideo.srcObject = null;
+      canvasPipVideo.remove();
+    } catch {
+      // ignore
+    }
+    canvasPipVideo = null;
+  }
+  updateCallBar();
+}
+
+async function openFloatingPipWindow() {
+  if (state.pipActive) {
+    closeFloatingPipWindow();
+    return;
+  }
+  if (!state.callActive) {
+    await startCall();
+  }
+
+  // Preferred: Chrome/Edge Document Picture-in-Picture (interactive Always-on-Top mini window)
+  if ('documentPictureInPicture' in window) {
+    try {
+      const pipWin = await window.documentPictureInPicture.requestWindow({ width: 320, height: 224 });
+      docPipWin = pipWin;
+      state.pipActive = true;
+
+      const doc = pipWin.document;
+      doc.body.style.margin = '0';
+      doc.body.style.padding = '12px';
+      doc.body.style.background = '#000000';
+      doc.body.style.color = '#eaf4ff';
+      doc.body.style.fontFamily = "'IBM Plex Sans', system-ui, sans-serif";
+      doc.body.style.display = 'flex';
+      doc.body.style.flexDirection = 'column';
+      doc.body.style.gap = '10px';
+      doc.body.style.height = '100vh';
+      doc.body.style.boxSizing = 'border-box';
+
+      const dot = doc.createElement('span');
+      dot.style.width = '10px';
+      dot.style.height = '10px';
+      dot.style.borderRadius = '50%';
+      dot.style.background = '#34d399';
+      dot.style.display = 'inline-block';
+
+      const title = doc.createElement('span');
+      title.textContent = 'J.A.R.V.I.S.';
+      title.style.fontWeight = '700';
+      title.style.letterSpacing = '0.1em';
+      title.style.fontSize = '12px';
+      title.style.color = '#7bc7ec';
+
+      const timer = doc.createElement('span');
+      timer.textContent = callTimer.textContent;
+      timer.style.fontSize = '12px';
+      timer.style.marginLeft = 'auto';
+      timer.style.color = '#9bc0df';
+
+      const header = doc.createElement('div');
+      header.style.display = 'flex';
+      header.style.alignItems = 'center';
+      header.style.gap = '8px';
+      header.append(dot, title, timer);
+
+      const status = doc.createElement('div');
+      status.textContent = callStateText.textContent;
+      status.style.fontSize = '13px';
+      status.style.color = '#dff3ff';
+
+      const previewCanvas = doc.createElement('canvas');
+      previewCanvas.width = 296;
+      previewCanvas.height = 96;
+      previewCanvas.style.width = '100%';
+      previewCanvas.style.height = '96px';
+      previewCanvas.style.borderRadius = '8px';
+      previewCanvas.style.background = '#030d1a';
+      const pCtx = previewCanvas.getContext('2d');
+
+      const makeBtn = (label, bg, fn) => {
+        const b = doc.createElement('button');
+        b.textContent = label;
+        b.style.flex = '1';
+        b.style.minHeight = '32px';
+        b.style.border = 'none';
+        b.style.borderRadius = '8px';
+        b.style.background = bg;
+        b.style.color = '#ffffff';
+        b.style.fontWeight = '600';
+        b.style.fontSize = '12px';
+        b.style.cursor = 'pointer';
+        b.addEventListener('click', fn);
+        return b;
+      };
+
+      const inspectBtn = makeBtn('Erkennen', 'rgba(20, 62, 108, 0.9)', () => {
+        if (state.visionMode !== 'none') {
+          handleCommand(state.visionMode === 'screen' ? 'Was siehst du auf meinem Bildschirm?' : 'Was siehst du in der Kamera?');
+        } else {
+          startScreenCall();
+        }
+      });
+      const muteBtn = makeBtn(state.micMuted ? 'Mikro an' : 'Stumm', 'rgba(28, 52, 86, 0.9)', () => toggleMuteInCall());
+      const hangupBtn = makeBtn('Auflegen', 'rgba(220, 38, 38, 0.9)', () => endCall());
+
+      const btnRow = doc.createElement('div');
+      btnRow.style.display = 'flex';
+      btnRow.style.gap = '6px';
+      btnRow.style.marginTop = 'auto';
+      btnRow.append(inspectBtn, muteBtn, hangupBtn);
+
+      doc.body.append(header, status, previewCanvas, btnRow);
+      docPipEls = { dot, timer, status, muteBtn };
+
+      canvasPipDrawTimer = setInterval(() => {
+        if (!docPipWin || docPipWin.closed) return;
+        pCtx.fillStyle = '#030d1a';
+        pCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+        if (state.visionMode !== 'none' && visionVideo.readyState >= 2) {
+          pCtx.drawImage(visionVideo, 0, 0, previewCanvas.width, previewCanvas.height);
+        } else {
+          const r = 18 + state.audioLevel * 18;
+          const g = pCtx.createRadialGradient(148, 48, 2, 148, 48, r * 1.8);
+          g.addColorStop(0, '#7bc7ec');
+          g.addColorStop(0.6, 'rgba(74, 195, 245, 0.35)');
+          g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          pCtx.fillStyle = g;
+          pCtx.beginPath();
+          pCtx.arc(148, 48, r * 1.8, 0, Math.PI * 2);
+          pCtx.fill();
+        }
+      }, 150);
+
+      pipWin.addEventListener('pagehide', () => {
+        if (canvasPipDrawTimer) {
+          clearInterval(canvasPipDrawTimer);
+          canvasPipDrawTimer = null;
+        }
+        docPipWin = null;
+        docPipEls = null;
+        state.pipActive = false;
+        updateCallBar();
+      });
+      updateCallBar();
+      return;
+    } catch {
+      // fall through to standard Video PiP
+    }
+  }
+
+  // Standard Video Picture-in-Picture fallback (Safari / Firefox)
+  try {
+    const hudCanvas = document.createElement('canvas');
+    hudCanvas.width = 400;
+    hudCanvas.height = 240;
+    const hCtx = hudCanvas.getContext('2d');
+    const drawHud = () => {
+      hCtx.fillStyle = '#000000';
+      hCtx.fillRect(0, 0, 400, 240);
+      if (state.visionMode !== 'none' && visionVideo.readyState >= 2) {
+        hCtx.drawImage(visionVideo, 0, 0, 400, 196);
+      } else {
+        const r = 34 + state.audioLevel * 28;
+        const g = hCtx.createRadialGradient(200, 102, 4, 200, 102, r * 2);
+        g.addColorStop(0, '#7bc7ec');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        hCtx.fillStyle = g;
+        hCtx.beginPath();
+        hCtx.arc(200, 102, r * 2, 0, Math.PI * 2);
+        hCtx.fill();
+      }
+      hCtx.fillStyle = 'rgba(6, 18, 34, 0.9)';
+      hCtx.fillRect(0, 196, 400, 44);
+      hCtx.fillStyle = '#7bc7ec';
+      hCtx.font = 'bold 16px sans-serif';
+      hCtx.fillText(`J.A.R.V.I.S. · ${callTimer.textContent} · ${callStateText.textContent}`, 14, 224);
+    };
+    drawHud();
+    canvasPipDrawTimer = setInterval(drawHud, 120);
+
+    const stream = hudCanvas.captureStream(10);
+    const vid = document.createElement('video');
+    vid.muted = true;
+    vid.playsInline = true;
+    vid.srcObject = stream;
+    vid.style.position = 'fixed';
+    vid.style.opacity = '0';
+    vid.style.pointerEvents = 'none';
+    document.body.appendChild(vid);
+    canvasPipVideo = vid;
+    await vid.play();
+    if (typeof vid.requestPictureInPicture === 'function') {
+      await vid.requestPictureInPicture();
+      state.pipActive = true;
+      vid.addEventListener('leavepictureinpicture', () => closeFloatingPipWindow());
+      updateCallBar();
+      return;
+    }
+    throw new Error('PiP nicht unterstützt');
+  } catch {
+    closeFloatingPipWindow();
+    showCaption('Schwebefenster wird von diesem Browser leider nicht unterstützt.', 3600, true);
+  }
+}
+
 // ---------- Boot ----------
 fetch('/api/health')
   .then((r) => r.json())
   .then((h) => {
     state.geminiConfigured = Boolean(h?.geminiConfigured);
+    state.groqConfigured = Boolean(h?.groqConfigured);
+    state.openRouterConfigured = Boolean(h?.openRouterConfigured);
+    state.localLlmConfigured = Boolean(h?.localLlmConfigured);
+    state.fishAudioConfigured = Boolean(h?.fishAudioConfigured);
+    state.fishVoiceIdConfigured = Boolean(h?.fishVoiceIdConfigured);
+    if (state.activeTab === 'voice') renderDrawer();
   })
   .catch(() => {});
 
 syncMenuAuthState();
+updateCallBar();
 renderOrbFrame();
 
 initAuth(
@@ -2665,3 +3791,6 @@ initAuth(
   state.isCheckingAuth = false;
   setSignedOut();
 });
+
+// Keep resetMapRef reference available for clean hot reloads if needed
+void resetMapRef;

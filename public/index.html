@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>J.A.R.V.I.S. // CALL LINK</title>
-  <meta name="description" content="Voice-enabled J.A.R.V.I.S. call link HUD with minimalist blueprint standby orb, real-time voice reactivity, interactive blue Google Maps, server-side Gemini voice & AI assistant, and Gmail, Google Calendar, and Google Tasks integration." />
+  <meta name="description" content="Voice-enabled J.A.R.V.I.S. live call assistant with reactive 3D neural orb, continuous phone-call listening, Groq & Gemini AI, Fish Audio custom Jarvis voice, borderless full-screen Google Maps, and Gmail, Google Calendar, and Google Tasks integration." />
   <meta property="og:title" content="J.A.R.V.I.S. // CALL LINK" />
-  <meta property="og:description" content="Voice-enabled J.A.R.V.I.S. call link HUD with minimalist blueprint standby orb, real-time voice reactivity, interactive blue Google Maps, server-side Gemini voice & AI assistant, and Gmail, Google Calendar, and Google Tasks integration." />
-  <meta name="theme-color" content="#f5faff" />
+  <meta property="og:description" content="Voice-enabled J.A.R.V.I.S. live call assistant with reactive 3D neural orb, continuous phone-call listening, Groq & Gemini AI, Fish Audio custom Jarvis voice, borderless full-screen Google Maps, and Gmail, Google Calendar, and Google Tasks integration." />
+  <meta name="theme-color" content="#000000" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="J.A.R.V.I.S." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -30,29 +30,22 @@
   </script>
   <style>
     :root {
-      /* Light Futuristic Blueprint Standby Tokens */
-      --bg-ice: #f9fcff;
-      --bg-edge: #ecf3fa;
-      --bp-line: #7ab6d8;
-      --bp-line-soft: rgba(114, 174, 212, 0.42);
-      --bp-line-faint: rgba(114, 174, 212, 0.22);
+      --bg-void: #000000;
       --hud-sky: #7bc7ec;
-      --hud-cyan: #3ab2e6;
-      --hud-deep: #1e78a8;
-      --hud-slate: #4f7996;
+      --hud-cyan: #4ac3f5;
+      --hud-deep: #9ad8f8;
       --amber: #f5a230;
       --amber-glow: #ffd180;
 
-      /* Dark Sapphire Holographic Card Tokens */
-      --holo-bg: rgba(7, 22, 42, 0.90);
-      --holo-card: rgba(12, 34, 62, 0.78);
-      --holo-line: rgba(74, 195, 245, 0.32);
-      --holo-line-strong: rgba(74, 195, 245, 0.62);
+      /* Borderless Dark Sapphire Glass Tokens */
+      --holo-bg: rgba(3, 10, 20, 0.96);
+      --holo-card: rgba(12, 34, 62, 0.52);
+      --holo-card-hover: rgba(18, 48, 86, 0.72);
       --holo-text: #eaf4ff;
       --holo-muted: #9bc0df;
       --holo-dim: #6c92b3;
       --green: #34d399;
-      --danger: #f87171;
+      --danger: #ef4444;
 
       --font-display: 'Chakra Petch', sans-serif;
       --font-body: 'IBM Plex Sans', sans-serif;
@@ -64,8 +57,8 @@
     html, body {
       height: 100%;
       width: 100%;
-      background: radial-gradient(circle at 50% 50%, #ffffff 0%, var(--bg-ice) 58%, var(--bg-edge) 100%);
-      color: var(--hud-deep);
+      background-color: var(--bg-void);
+      color: var(--holo-text);
       font-family: var(--font-body);
       overflow: hidden;
       -webkit-font-smoothing: antialiased;
@@ -76,15 +69,14 @@
       outline-offset: 2px;
     }
 
-    /* Quota Warning Banner (hidden unless gmp-quota-exceeded fires) */
+    /* Case A Google Maps Quota Banner (hidden unless gmp-quota-exceeded fires) */
     .quota-banner {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      z-index: 90;
+      z-index: 95;
       background: #fffbeb;
-      border-bottom: 1px solid #fcd34d;
       color: #78350f;
       padding: 8px 16px;
       font-size: 0.78rem;
@@ -94,32 +86,17 @@
       align-items: center;
       justify-content: center;
       gap: 12px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
     }
     .quota-banner.open { display: flex; }
-    .quota-banner a {
-      color: #451a03;
-      font-weight: 600;
-      text-decoration: underline;
-    }
+    .quota-banner a { color: #451a03; font-weight: 600; text-decoration: underline; }
     .quota-close {
-      background: transparent;
-      border: 1px solid #f59e0b;
+      background: rgba(120, 53, 15, 0.12);
+      border: none;
       color: #78350f;
-      border-radius: 3px;
-      padding: 2px 8px;
+      border-radius: 4px;
+      padding: 3px 9px;
       font-size: 0.72rem;
       cursor: pointer;
-    }
-
-    /* Outer Architectural Blueprint Frame SVG */
-    .bp-frame {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      pointer-events: none;
-      z-index: 1;
     }
 
     /* Centerpiece Interactive Neural Orb Canvas */
@@ -135,416 +112,171 @@
       background-color: #000000;
     }
 
-    /* Minimal Top-Left WEATHER Widget (matches reference!) */
+    /* Borderless Top-Left Weather & Top-Right Time Telemetry */
     .standby-widget {
       position: fixed;
-      top: calc(clamp(22px, 4vh, 42px) + env(safe-area-inset-top));
+      top: calc(clamp(16px, 3vh, 28px) + env(safe-area-inset-top));
       z-index: 12;
       pointer-events: auto;
       user-select: none;
-      transition: opacity 0.25s ease;
     }
     .weather-widget {
-      left: calc(clamp(24px, 4vw, 48px) + env(safe-area-inset-left));
-      min-width: 158px;
-      cursor: pointer;
+      left: calc(clamp(18px, 3.2vw, 34px) + env(safe-area-inset-left));
       background: transparent;
       border: none;
       text-align: left;
-      padding: 10px 12px 8px 12px;
-      position: relative;
+      padding: 4px;
+      cursor: pointer;
+      color: var(--hud-sky);
     }
     .time-widget {
-      right: calc(clamp(24px, 4vw, 48px) + env(safe-area-inset-right));
-      min-width: 162px;
+      right: calc(clamp(18px, 3.2vw, 34px) + env(safe-area-inset-right));
       text-align: right;
-      padding: 10px 12px 8px 12px;
+      padding: 4px;
     }
-
-    /* Crisp Hairline Bracket Frame with Centered Top Tag */
-    .widget-bracket {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      border-left: 2.5px solid rgba(110, 178, 218, 0.72);
-      border-right: 1px solid rgba(110, 178, 218, 0.38);
-      border-bottom: 1px solid rgba(110, 178, 218, 0.34);
-    }
-    .time-widget .widget-bracket {
-      border-left: 1px solid rgba(110, 178, 218, 0.38);
-      border-right: 2.5px solid rgba(110, 178, 218, 0.72);
-    }
-    .widget-tag-bar {
-      position: absolute;
-      top: -6px;
-      left: 0;
-      right: 0;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .widget-tag-bar::before,
-    .widget-tag-bar::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: rgba(110, 178, 218, 0.55);
-    }
-    .widget-tag {
-      font-family: var(--font-display);
-      font-size: 0.56rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      color: var(--hud-deep);
-      border: 1px solid rgba(110, 178, 218, 0.65);
-      background: var(--bg-ice);
-      padding: 1px 6px;
-      border-radius: 2px;
-      line-height: 1.25;
-      white-space: nowrap;
-    }
-
     .weather-top {
       display: flex;
       align-items: center;
-      gap: 10px;
-      margin-top: 4px;
+      gap: 9px;
     }
     .weather-icon {
-      width: 44px;
-      height: 44px;
+      width: 38px;
+      height: 38px;
       flex-shrink: 0;
       color: var(--hud-sky);
     }
     .weather-temp {
       font-family: var(--font-display);
-      font-size: 2.25rem;
+      font-size: 1.95rem;
       font-weight: 700;
       line-height: 0.95;
       color: var(--hud-sky);
-      letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
     }
     .weather-cond {
       font-family: var(--font-display);
-      font-size: 0.72rem;
+      font-size: 0.68rem;
       font-weight: 600;
       letter-spacing: 0.08em;
-      color: #4a98c4;
+      color: #6ab5da;
       margin-top: 3px;
       text-transform: uppercase;
     }
-    .widget-divider {
-      height: 1px;
-      background: rgba(110, 178, 218, 0.42);
-      margin: 7px 0 5px 0;
-    }
     .weather-metrics {
+      margin-top: 5px;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       font-family: var(--font-display);
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 600;
-      color: #4997c3;
+      color: #79bee0;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
     }
     .weather-metrics span.unit {
-      font-size: 0.62rem;
-      font-weight: 500;
-      opacity: 0.82;
+      font-size: 0.6rem;
+      opacity: 0.75;
       margin-left: 2px;
     }
 
     .time-main {
-      margin-top: 6px;
       font-family: var(--font-display);
-      font-size: 2.15rem;
+      font-size: 1.95rem;
       font-weight: 700;
       line-height: 1;
       color: var(--hud-sky);
       font-variant-numeric: tabular-nums;
-      letter-spacing: 0.01em;
       white-space: nowrap;
     }
-    .time-sec {
-      font-size: 1.38rem;
-      color: #5db2dd;
-      margin-left: 2px;
-    }
+    .time-sec { font-size: 1.25rem; color: #5fb2dc; margin-left: 2px; }
     .time-meta {
-      margin-top: 6px;
+      margin-top: 5px;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      justify-content: flex-end;
       gap: 10px;
       font-family: var(--font-display);
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 600;
-      letter-spacing: 0.04em;
-      color: #4997c3;
+      color: #79bee0;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
     }
 
-    /* Ultra-subtle live caption only shown when listening/thinking/speaking */
-    .live-caption {
+    /* Full-Screen Borderless Google Map Stage */
+    .map-stage {
       position: fixed;
-      bottom: calc(clamp(28px, 5vh, 52px) + env(safe-area-inset-bottom));
-      left: 50%;
-      transform: translateX(-50%);
-      max-width: min(560px, calc(100vw - 96px));
-      text-align: center;
-      font-family: var(--font-display);
-      font-size: 0.82rem;
-      font-weight: 500;
-      letter-spacing: 0.04em;
-      color: #164e73;
-      background: rgba(248, 252, 255, 0.86);
-      border: 1px solid rgba(98, 174, 218, 0.48);
-      padding: 6px 14px;
-      border-radius: 3px;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.22s ease;
-      z-index: 15;
-    }
-    .live-caption.visible { opacity: 1; }
-    .live-caption.error {
-      color: #991b1b;
-      border-color: rgba(220, 38, 38, 0.45);
-      background: rgba(254, 242, 242, 0.92);
-    }
-
-    /* Whisper-subtle corner controls (Standby stays completely pure) */
-    .standby-corner-actions {
-      position: fixed;
-      right: calc(clamp(24px, 4vw, 48px) + env(safe-area-inset-right));
-      bottom: calc(clamp(22px, 3.6vh, 38px) + env(safe-area-inset-bottom));
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      z-index: 20;
-    }
-    .corner-icon-btn {
-      width: 38px;
-      height: 38px;
-      border-radius: 4px;
-      background: rgba(246, 251, 255, 0.55);
-      border: 1px solid rgba(114, 174, 212, 0.36);
-      color: #2f739b;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0.45;
-      transition: opacity 0.2s, border-color 0.2s, background 0.2s, color 0.2s;
-      backdrop-filter: blur(4px);
-    }
-    .corner-icon-btn:hover,
-    .corner-icon-btn:focus-visible,
-    .corner-icon-btn.active {
-      opacity: 1;
-      border-color: var(--hud-cyan);
-      background: rgba(235, 247, 255, 0.94);
-      color: #0e4a70;
-    }
-    .corner-icon-btn.live {
-      opacity: 0.92;
-      border-color: #10b981;
-      color: #047857;
-      background: rgba(236, 253, 245, 0.9);
-    }
-
-    /* Holographic Menu Popover (manual access — hidden in standby) */
-    .menu-sheet {
-      position: fixed;
-      right: calc(clamp(20px, 3.6vw, 44px) + env(safe-area-inset-right));
-      bottom: calc(clamp(68px, 10vh, 88px) + env(safe-area-inset-bottom));
-      width: min(300px, calc(100vw - 32px));
-      background: var(--holo-bg);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid var(--holo-line-strong);
-      border-radius: 6px;
-      padding: 14px;
-      z-index: 42;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 26;
       display: none;
-      flex-direction: column;
-      gap: 10px;
-      color: var(--holo-text);
-      box-shadow: 0 20px 50px rgba(4, 18, 36, 0.35);
+      background: #041326;
+      border: none;
+      margin: 0;
+      padding: 0;
     }
-    .menu-sheet.open { display: flex; }
-    .menu-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--holo-line);
-    }
-    .menu-brand {
-      font-family: var(--font-display);
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      color: #8ee0ff;
-    }
-    .menu-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 7px;
-    }
-    .menu-btn {
-      background: rgba(18, 52, 92, 0.65);
-      border: 1px solid var(--holo-line);
-      color: var(--holo-text);
-      font-family: var(--font-body);
-      font-size: 0.8rem;
-      font-weight: 500;
-      padding: 9px 10px;
-      min-height: 40px;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
-      text-align: center;
-    }
-    .menu-btn:hover { border-color: #7dd3fc; background: rgba(28, 76, 128, 0.85); }
-    .menu-btn.amber { border-color: rgba(245, 162, 48, 0.55); color: var(--amber-glow); }
-    .menu-btn.live { border-color: var(--green); color: #a7f3d0; background: rgba(16, 185, 129, 0.18); }
-
-    .menu-cmd-form {
-      display: flex;
-      gap: 6px;
-      padding-top: 6px;
-      border-top: 1px solid var(--holo-line);
-    }
-    .menu-cmd-input {
-      flex: 1;
-      min-width: 0;
-      background: rgba(4, 14, 28, 0.85);
-      border: 1px solid var(--holo-line);
-      border-radius: 4px;
-      color: var(--holo-text);
-      font-family: var(--font-body);
-      font-size: 0.82rem;
-      padding: 8px 10px;
-      min-height: 38px;
-    }
-    .menu-cmd-input::placeholder { color: var(--holo-dim); }
-
-    /* Voice-Triggered Blue Holographic Card Overlay */
-    .drawer {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -48%) scale(0.97);
-      width: min(820px, calc(100vw - 32px));
-      max-height: min(76vh, 660px);
-      background: var(--holo-bg);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid var(--holo-line-strong);
-      border-radius: 6px;
-      display: flex;
-      flex-direction: column;
-      z-index: 30;
-      overflow: hidden;
-      opacity: 0;
-      pointer-events: none;
-      color: var(--holo-text);
-      box-shadow: 0 28px 70px rgba(4, 20, 40, 0.42), inset 0 0 28px rgba(58, 178, 230, 0.08);
-      transition: opacity 0.24s ease, transform 0.24s ease;
-    }
-    .drawer.open {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translate(-50%, -50%) scale(1);
-    }
-    .drawer-head {
-      padding: 14px 18px;
-      border-bottom: 1px solid var(--holo-line);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      background: rgba(12, 34, 62, 0.65);
-    }
-    .drawer-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-    .drawer-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #4ac3f5;
-      box-shadow: 0 0 10px #4ac3f5;
-      flex-shrink: 0;
-    }
-    .drawer-title {
-      font-family: var(--font-display);
-      font-size: 0.98rem;
-      font-weight: 600;
-      letter-spacing: 0.1em;
-      color: #eaf6ff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .drawer-head-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-    .drawer-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(74, 195, 245, 0.35) transparent;
-    }
-
-    /* Blue Holographic Map Container (CF2: explicit height!) */
-    .holo-map-wrap {
-      position: relative;
-      width: 100%;
-      height: min(54vh, 430px);
-      min-height: 300px;
-      border-radius: 5px;
-      overflow: hidden;
-      border: 1px solid var(--holo-line-strong);
-      background: #07192f;
-    }
+    .map-stage.open { display: block; }
     #holoMap {
       width: 100%;
       height: 100%;
-      min-height: 300px;
+      min-height: 100vh;
+      border: none;
     }
-    /* Subtle sapphire blueprint tint while preserving map legibility & attribution */
-    .holo-map-wrap::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(16, 108, 178, 0.16) 0%, rgba(10, 62, 118, 0.12) 100%);
-      mix-blend-mode: screen;
+
+    /* Floating Borderless Map Controls */
+    .map-overlay-bar {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      left: calc(14px + env(safe-area-inset-left));
+      right: calc(14px + env(safe-area-inset-right));
+      z-index: 32;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      max-width: 520px;
       pointer-events: none;
     }
-    .holo-map-coords {
-      font-family: var(--font-mono);
-      font-size: 0.72rem;
-      color: #9bd6f5;
-      font-variant-numeric: tabular-nums;
+    .map-overlay-bar.open { display: flex; }
+    .map-overlay-bar > * { pointer-events: auto; }
+    .map-search-form {
+      flex: 1;
+      display: flex;
+      gap: 6px;
+      background: rgba(5, 16, 32, 0.8);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      padding: 4px;
+      border-radius: 8px;
+      border: none;
     }
+    .map-search-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--holo-text);
+      font-family: var(--font-body);
+      font-size: 0.86rem;
+      padding: 7px 10px;
+    }
+    .map-search-input::placeholder { color: var(--holo-dim); }
+    .map-search-input:focus-visible { outline: none; }
+    .map-pill-btn {
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: 8px;
+      background: rgba(5, 16, 32, 0.82);
+      border: none;
+      color: #dff3ff;
+      font-family: var(--font-display);
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      white-space: nowrap;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .map-pill-btn:hover { background: rgba(16, 48, 86, 0.94); }
 
     /* Custom Holographic Marker Pin */
     .jarvis-map-pin {
@@ -559,8 +291,7 @@
       height: 14px;
       border-radius: 50%;
       background: #f5a230;
-      border: 2px solid #fff7e6;
-      box-shadow: 0 0 14px rgba(245, 162, 48, 0.9), 0 0 24px rgba(74, 195, 245, 0.8);
+      box-shadow: 0 0 14px rgba(245, 162, 48, 0.95), 0 0 24px rgba(74, 195, 245, 0.85);
       z-index: 2;
     }
     .jarvis-map-pin-pulse {
@@ -569,155 +300,471 @@
       width: 32px;
       height: 32px;
       border-radius: 50%;
-      border: 2px solid rgba(74, 195, 245, 0.85);
+      background: rgba(74, 195, 245, 0.25);
       animation: pinPulse 1.8s ease-out infinite;
     }
     .jarvis-map-pin-label {
       margin-top: 6px;
       padding: 3px 9px;
-      border-radius: 3px;
-      background: rgba(6, 22, 42, 0.92);
-      border: 1px solid rgba(74, 195, 245, 0.7);
+      border-radius: 4px;
+      background: rgba(6, 22, 42, 0.9);
       color: #eaf6ff;
       font-family: var(--font-display);
       font-size: 0.72rem;
       font-weight: 600;
       letter-spacing: 0.06em;
       white-space: nowrap;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
     }
     @keyframes pinPulse {
       0% { transform: scale(0.5); opacity: 0.95; }
       100% { transform: scale(1.9); opacity: 0; }
     }
 
-    /* Drawer UI Controls */
-    .toolbar-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
+    /* Live Transcript / Status Caption (Borderless) */
+    .live-caption {
+      position: fixed;
+      bottom: calc(84px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(560px, calc(100vw - 48px));
+      text-align: center;
+      font-family: var(--font-display);
+      font-size: 0.84rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      color: #dcf2ff;
+      background: rgba(5, 16, 32, 0.82);
+      border: none;
+      padding: 8px 16px;
+      border-radius: 999px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      z-index: 44;
     }
+    .live-caption.visible { opacity: 1; }
+    .live-caption.error {
+      color: #fecaca;
+      background: rgba(56, 10, 18, 0.88);
+    }
+
+    /* Floating Borderless Video / Screen Preview */
+    .vision-pip-wrap {
+      position: fixed;
+      top: calc(16px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(260px, calc(100vw - 180px));
+      border-radius: 12px;
+      overflow: hidden;
+      background: #030b16;
+      border: none;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.72);
+      z-index: 36;
+      display: none;
+      flex-direction: column;
+    }
+    .vision-pip-wrap.open { display: flex; }
+    .vision-video {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      background: #000000;
+      display: block;
+    }
+    .vision-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 6px;
+      background: rgba(6, 18, 34, 0.92);
+      flex-wrap: wrap;
+    }
+    .vision-mini-btn {
+      flex: 1;
+      min-height: 28px;
+      padding: 0 8px;
+      border: none;
+      border-radius: 6px;
+      background: rgba(18, 48, 86, 0.78);
+      color: #dff3ff;
+      font-family: var(--font-display);
+      font-size: 0.68rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .vision-mini-btn:hover { background: rgba(28, 72, 124, 0.95); }
+    .vision-mini-btn.active { background: rgba(16, 185, 129, 0.34); color: #a7f3d0; }
+
+    /* Active Phone / Video / Screen Call HUD Bar (Borderless Pill) */
+    .call-bar {
+      position: fixed;
+      bottom: calc(18px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 12px 8px 14px;
+      background: rgba(8, 22, 42, 0.9);
+      border: none;
+      border-radius: 999px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+      z-index: 45;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: calc(100vw - 24px);
+    }
+    .call-bar.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .call-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+      flex-shrink: 0;
+      animation: callPulse 1.4s ease-in-out infinite;
+    }
+    .call-dot.speaking { background: #4ac3f5; box-shadow: 0 0 12px #4ac3f5; }
+    .call-dot.thinking { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+    .call-dot.muted { background: #94a3b8; box-shadow: none; animation: none; }
+    @keyframes callPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+    .call-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: #eaf6ff;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      margin-right: 2px;
+    }
+    .call-state-text { color: #9ad8f8; }
+    .call-ctrl-btn {
+      min-height: 34px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(20, 52, 92, 0.85);
+      color: #eaf6ff;
+      font-family: var(--font-display);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .call-ctrl-btn:hover { background: rgba(28, 70, 120, 0.95); }
+    .call-ctrl-btn.active { color: #a7f3d0; background: rgba(16, 185, 129, 0.34); }
+    .call-ctrl-btn.muted { color: #fde68a; background: rgba(120, 68, 12, 0.62); }
+    .call-ctrl-btn.hangup {
+      background: rgba(220, 38, 38, 0.9);
+      color: #ffffff;
+    }
+    .call-ctrl-btn.hangup:hover { background: #dc2626; }
+
+    /* Subtle Corner Actions (Call & Menu only — Map removed from bottom-right) */
+    .standby-corner-actions {
+      position: fixed;
+      right: calc(clamp(16px, 3vw, 32px) + env(safe-area-inset-right));
+      bottom: calc(clamp(18px, 3vh, 32px) + env(safe-area-inset-bottom));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 46;
+    }
+    .corner-icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      background: rgba(10, 26, 48, 0.72);
+      border: none;
+      color: #8ad3f6;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.82;
+      transition: opacity 0.2s, background 0.2s;
+      backdrop-filter: blur(10px);
+    }
+    .corner-icon-btn:hover,
+    .corner-icon-btn:focus-visible {
+      opacity: 1;
+      background: rgba(18, 50, 88, 0.92);
+      color: #ffffff;
+    }
+    .corner-icon-btn.live {
+      opacity: 1;
+      color: #34d399;
+      background: rgba(6, 56, 44, 0.9);
+    }
+
+    /* Borderless Discreet Menu Sheet */
+    .menu-sheet {
+      position: fixed;
+      right: calc(clamp(16px, 3vw, 32px) + env(safe-area-inset-right));
+      bottom: calc(68px + env(safe-area-inset-bottom));
+      width: min(304px, calc(100vw - 32px));
+      background: rgba(6, 18, 34, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      color: var(--holo-text);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .menu-sheet.open { display: flex; }
+    .menu-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 6px;
+    }
+    .menu-brand {
+      font-family: var(--font-display);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #8ee0ff;
+    }
+    .menu-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .menu-btn {
+      background: rgba(16, 44, 80, 0.62);
+      border: none;
+      color: var(--holo-text);
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 9px 10px;
+      min-height: 40px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+      text-align: center;
+    }
+    .menu-btn:hover { background: rgba(26, 70, 118, 0.88); }
+    .menu-btn.amber { color: var(--amber-glow); background: rgba(120, 72, 16, 0.38); }
+    .menu-btn.live { color: #a7f3d0; background: rgba(16, 185, 129, 0.25); }
+
+    .menu-cmd-form {
+      display: flex;
+      gap: 6px;
+      padding-top: 4px;
+    }
+    .menu-cmd-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(2, 10, 22, 0.85);
+      border: none;
+      border-radius: 6px;
+      color: var(--holo-text);
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      padding: 8px 10px;
+      min-height: 38px;
+    }
+    .menu-cmd-input::placeholder { color: var(--holo-dim); }
+
+    /* Full-Screen Borderless View for Emails / Calendar / Tasks / WhatsApp / Photos / Voice */
+    .drawer {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      max-width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      background: var(--holo-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: none;
+      border-radius: 0;
+      display: flex;
+      flex-direction: column;
+      z-index: 38;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      color: var(--holo-text);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .drawer.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+    .drawer-head {
+      padding: calc(14px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 14px calc(18px + env(safe-area-inset-left));
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(8, 22, 42, 0.72);
+    }
+    .drawer-title-wrap { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .drawer-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #4ac3f5; box-shadow: 0 0 10px #4ac3f5; flex-shrink: 0;
+    }
+    .drawer-title {
+      font-family: var(--font-display);
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      color: #eaf6ff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drawer-head-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px calc(18px + env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(74, 195, 245, 0.35) transparent;
+    }
+    .drawer-body > * {
+      width: 100%;
+      max-width: 860px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* Borderless Clean Controls inside Views */
+    .toolbar-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .field, .textarea, .voice-select {
       flex: 1;
-      min-width: 160px;
-      background: rgba(4, 14, 28, 0.88);
-      border: 1px solid var(--holo-line);
+      min-width: 150px;
+      background: rgba(6, 18, 36, 0.88);
+      border: none;
       color: var(--holo-text);
       font-family: var(--font-body);
       font-size: 0.86rem;
-      padding: 9px 12px;
+      padding: 10px 13px;
       min-height: 40px;
-      border-radius: 4px;
+      border-radius: 6px;
     }
-    .textarea { min-height: 82px; resize: vertical; }
+    .textarea { min-height: 80px; resize: vertical; }
     .field::placeholder, .textarea::placeholder { color: var(--holo-dim); }
+    .range-input { flex: 1; accent-color: #4ac3f5; cursor: pointer; }
 
     .ghost-btn {
-      background: rgba(14, 38, 68, 0.75);
-      border: 1px solid var(--holo-line);
+      background: rgba(16, 42, 74, 0.72);
+      border: none;
       color: var(--holo-text);
       font-family: var(--font-body);
       font-size: 0.78rem;
       font-weight: 500;
-      padding: 8px 12px;
+      padding: 8px 13px;
       min-height: 38px;
-      border-radius: 4px;
+      border-radius: 6px;
       cursor: pointer;
       white-space: nowrap;
-      transition: border-color 0.15s, background 0.15s;
     }
-    .ghost-btn:hover { border-color: #7dd3fc; background: rgba(24, 62, 108, 0.9); }
+    .ghost-btn:hover { background: rgba(26, 66, 114, 0.92); }
 
     .action-btn {
-      background: rgba(58, 178, 230, 0.16);
-      border: 1px solid rgba(74, 195, 245, 0.5);
+      background: rgba(58, 178, 230, 0.2);
+      border: none;
       color: #cfefff;
       font-family: var(--font-body);
       font-size: 0.8rem;
       font-weight: 500;
-      padding: 8px 12px;
+      padding: 8px 13px;
       min-height: 40px;
-      border-radius: 4px;
+      border-radius: 6px;
       cursor: pointer;
       white-space: nowrap;
-      transition: background 0.15s, border-color 0.15s;
     }
-    .action-btn:hover { background: rgba(58, 178, 230, 0.28); border-color: #8ee0ff; }
+    .action-btn:hover { background: rgba(58, 178, 230, 0.34); }
 
     .dock-btn {
       min-height: 40px;
-      padding: 0 14px;
-      border-radius: 4px;
+      padding: 0 15px;
+      border-radius: 6px;
       font-family: var(--font-display);
       font-size: 0.78rem;
       font-weight: 600;
       letter-spacing: 0.08em;
       cursor: pointer;
       white-space: nowrap;
-      border: 1px solid var(--holo-line);
+      border: none;
       background: rgba(18, 48, 84, 0.85);
       color: var(--holo-text);
     }
-    .dock-btn.primary {
-      background: rgba(245, 162, 48, 0.2);
-      border-color: var(--amber);
-      color: #fef3c7;
-    }
-    .dock-btn.primary:hover { background: rgba(245, 162, 48, 0.32); }
-    .dock-btn.primary.live {
-      background: rgba(52, 211, 153, 0.22);
-      border-color: var(--green);
-      color: #d1fae5;
-    }
+    .dock-btn.primary { background: rgba(245, 162, 48, 0.26); color: #fef3c7; }
+    .dock-btn.primary.live { background: rgba(52, 211, 153, 0.26); color: #d1fae5; }
 
     .nav-tab {
-      background: transparent;
-      border: 1px solid var(--holo-line);
+      background: rgba(12, 32, 58, 0.65);
+      border: none;
       color: var(--holo-muted);
       font-size: 0.78rem;
-      padding: 7px 12px;
+      padding: 7px 13px;
       min-height: 36px;
-      border-radius: 4px;
+      border-radius: 6px;
       cursor: pointer;
     }
-    .nav-tab.active {
-      color: #eaf6ff;
-      background: rgba(74, 195, 245, 0.2);
-      border-color: #7dd3fc;
-    }
+    .nav-tab.active { color: #eaf6ff; background: rgba(74, 195, 245, 0.26); }
 
     .list-card {
-      padding: 13px 15px;
+      padding: 14px 16px;
       background: var(--holo-card);
-      border: 1px solid var(--holo-line);
-      border-radius: 4px;
+      border: none;
+      border-radius: 8px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
     }
-    .list-card.unread { border-color: rgba(245, 162, 48, 0.65); }
-    .card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
+    .list-card.unread { background: rgba(26, 52, 86, 0.72); }
+    .list-card.unread .card-title { color: #ffd996; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
     .card-title { font-weight: 600; font-size: 0.92rem; color: #f2f9ff; }
     .card-meta { font-family: var(--font-mono); font-size: 0.7rem; color: var(--holo-dim); }
     .card-body { font-size: 0.84rem; line-height: 1.5; color: var(--holo-muted); }
 
     .notice-box {
-      padding: 11px 13px;
-      border: 1px solid rgba(245, 162, 48, 0.45);
-      background: rgba(245, 162, 48, 0.1);
-      border-radius: 4px;
+      padding: 12px 14px;
+      border: none;
+      background: rgba(245, 162, 48, 0.13);
+      border-radius: 8px;
       font-size: 0.82rem;
       line-height: 1.5;
       color: #fde68a;
     }
     .empty-state {
-      padding: 24px 16px;
+      padding: 28px 16px;
       text-align: center;
       color: var(--holo-muted);
       font-size: 0.88rem;
@@ -728,7 +775,7 @@
     }
     .skeleton {
       height: 16px;
-      border-radius: 3px;
+      border-radius: 6px;
       background: linear-gradient(90deg, rgba(74, 195, 245, 0.08) 0%, rgba(74, 195, 245, 0.2) 50%, rgba(74, 195, 245, 0.08) 100%);
       background-size: 200% 100%;
       animation: shimmer 1.2s linear infinite;
@@ -736,65 +783,26 @@
     @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
     .task-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 11px 13px;
-      background: var(--holo-card);
-      border: 1px solid var(--holo-line);
-      border-radius: 4px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; background: var(--holo-card); border: none; border-radius: 8px;
     }
     .task-left { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0; }
     .task-done { text-decoration: line-through; color: var(--holo-dim); }
     .task-check {
-      width: 22px; height: 22px; min-width: 22px;
-      margin-top: 2px;
-      border: 1px solid var(--holo-line-strong);
-      border-radius: 3px;
-      background: transparent;
-      color: var(--green);
-      cursor: pointer;
+      width: 22px; height: 22px; min-width: 22px; margin-top: 2px;
+      border: none; border-radius: 4px;
+      background: rgba(74, 195, 245, 0.2); color: var(--green); cursor: pointer;
       display: flex; align-items: center; justify-content: center;
     }
     .wa-link {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 9px 14px;
-      min-height: 40px;
-      border-radius: 4px;
-      background: rgba(52, 211, 153, 0.16);
-      border: 1px solid rgba(52, 211, 153, 0.55);
-      color: #a7f3d0;
-      text-decoration: none;
-      font-size: 0.82rem;
-      font-weight: 500;
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 9px 15px; min-height: 40px; border-radius: 6px;
+      background: rgba(52, 211, 153, 0.22); border: none;
+      color: #a7f3d0; text-decoration: none; font-size: 0.82rem; font-weight: 500;
     }
-
-    .stat-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      font-size: 0.82rem;
-    }
-    .log-entry {
-      padding: 8px 10px;
-      background: var(--holo-card);
-      border: 1px solid var(--holo-line);
-      border-radius: 4px;
-      font-size: 0.82rem;
-      line-height: 1.45;
-    }
-    .log-meta {
-      font-family: var(--font-mono);
-      font-size: 0.68rem;
-      color: var(--holo-dim);
-      margin-bottom: 3px;
-      display: flex;
-      justify-content: space-between;
-    }
+    .stat-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.82rem; }
+    .log-entry { padding: 10px 12px; background: var(--holo-card); border: none; border-radius: 8px; font-size: 0.82rem; line-height: 1.45; }
+    .log-meta { font-family: var(--font-mono); font-size: 0.68rem; color: var(--holo-dim); margin-bottom: 3px; display: flex; justify-content: space-between; }
     .role-jarvis { color: var(--amber-glow); }
     .role-user { color: #7dd3fc; }
     .role-tool { color: var(--green); }
@@ -804,102 +812,61 @@
     /* Draft Tray */
     .draft-tray {
       position: fixed;
-      bottom: calc(68px + env(safe-area-inset-bottom));
+      bottom: calc(74px + env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
       width: min(680px, calc(100vw - 32px));
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      z-index: 36;
-      pointer-events: none;
+      display: flex; flex-direction: column; gap: 8px;
+      z-index: 42; pointer-events: none;
     }
     .draft-card {
       pointer-events: auto;
-      background: var(--holo-bg);
-      border: 1px solid rgba(52, 211, 153, 0.6);
-      border-radius: 5px;
+      background: rgba(6, 18, 34, 0.94);
+      border: none;
+      border-radius: 8px;
       padding: 12px 14px;
       color: var(--holo-text);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     }
 
-    /* Modals (Confirmation + Incoming Call) */
+    /* Modals (Borderless) */
     .overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(4, 14, 28, 0.56);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 70;
+      position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center;
+      padding: 20px; z-index: 70;
     }
     .overlay.open { display: flex; }
     .modal-card {
       width: min(440px, 100%);
-      background: rgba(7, 22, 42, 0.96);
-      border: 1px solid var(--holo-line-strong);
-      border-radius: 8px;
-      padding: 24px 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      color: var(--holo-text);
+      background: rgba(8, 22, 42, 0.96);
+      border: none;
+      border-radius: 12px; padding: 24px 22px;
+      display: flex; flex-direction: column; gap: 14px; color: var(--holo-text);
     }
-    .modal-title {
-      font-family: var(--font-display);
-      font-size: 1.2rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-    }
+    .modal-title { font-family: var(--font-display); font-size: 1.2rem; font-weight: 700; letter-spacing: 0.08em; }
     .modal-copy { font-size: 0.9rem; line-height: 1.5; color: var(--holo-muted); }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 
-    /* Official Google Sign-In Button */
     .gsi-material-button {
-      background-color: #ffffff;
-      border: 1px solid #747775;
-      border-radius: 4px;
-      color: #1f1f1f;
-      cursor: pointer;
-      font-family: var(--font-body);
-      font-size: 0.9rem;
-      font-weight: 500;
-      height: 44px;
-      padding: 0 18px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      max-width: 280px;
-      width: 100%;
+      background-color: #ffffff; border: none; border-radius: 6px; color: #1f1f1f;
+      cursor: pointer; font-family: var(--font-body); font-size: 0.9rem; font-weight: 500;
+      height: 44px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center;
+      gap: 10px; max-width: 280px; width: 100%;
     }
     .gsi-material-button:hover { background-color: #f2f4f8; }
-    .gsi-material-button:disabled { opacity: 0.65; cursor: wait; }
 
     @media (max-width: 640px) {
-      .weather-widget { min-width: 124px; padding: 8px 9px 6px 9px; }
-      .weather-icon { width: 32px; height: 32px; }
-      .weather-temp { font-size: 1.65rem; }
-      .weather-cond { font-size: 0.62rem; }
-      .weather-metrics { font-size: 0.64rem; gap: 8px; }
-      .time-widget { min-width: 124px; padding: 8px 9px 6px 9px; }
-      .time-main { font-size: 1.55rem; }
-      .time-sec { font-size: 1.05rem; }
-      .time-meta { font-size: 0.64rem; }
-      .drawer { max-height: 78vh; width: calc(100vw - 18px); }
-      .holo-map-wrap { height: 50vh; min-height: 260px; }
+      .weather-temp, .time-main { font-size: 1.55rem; }
+      .weather-icon { width: 30px; height: 30px; }
+      .call-bar { bottom: calc(68px + env(safe-area-inset-bottom)); border-radius: 14px; }
+      .vision-pip-wrap { top: calc(74px + env(safe-area-inset-top)); width: min(210px, calc(100vw - 48px)); }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .skeleton, .jarvis-map-pin-pulse { animation: none; }
+      .skeleton, .jarvis-map-pin-pulse, .call-dot { animation: none; }
     }
   </style>
 </head>
@@ -914,36 +881,8 @@
     <button type="button" class="quota-close" id="quotaCloseBtn">Schließen</button>
   </div>
 
-  <!-- Crisp Architectural Blueprint Frame SVG -->
-  <svg class="bp-frame" viewBox="0 0 1440 810" preserveAspectRatio="none" aria-hidden="true">
-    <!-- Sweeping outer architectural arcs -->
-    <circle cx="720" cy="405" r="460" fill="none" stroke="rgba(114, 174, 212, 0.25)" stroke-width="1" />
-    <circle cx="720" cy="405" r="590" fill="none" stroke="rgba(114, 174, 212, 0.14)" stroke-width="1" />
-    <!-- Primary chamfered double border -->
-    <polygon
-      points="46,18 1394,18 1422,46 1422,764 1394,792 46,792 18,764 18,46"
-      fill="none" stroke="rgba(105, 168, 208, 0.72)" stroke-width="1.6"
-    />
-    <polygon
-      points="52,24 1388,24 1416,52 1416,758 1388,786 52,786 24,758 24,52"
-      fill="none" stroke="rgba(130, 188, 224, 0.26)" stroke-width="0.9"
-    />
-    <!-- Subtle trapezoidal edge notches -->
-    <polygon points="590,18 850,18 836,27 604,27" fill="rgba(118, 178, 214, 0.42)" />
-    <polygon points="590,792 850,792 836,783 604,783" fill="rgba(118, 178, 214, 0.42)" />
-    <polygon points="18,320 27,334 27,476 18,490" fill="rgba(118, 178, 214, 0.42)" />
-    <polygon points="1422,320 1413,334 1413,476 1422,490" fill="rgba(118, 178, 214, 0.42)" />
-    <!-- Corner reinforcement accents -->
-    <path d="M 18 110 L 18 46 L 46 18 L 110 18" fill="none" stroke="#6aa9d1" stroke-width="2.2" />
-    <path d="M 1330 18 L 1394 18 L 1422 46 L 1422 110" fill="none" stroke="#6aa9d1" stroke-width="2.2" />
-    <path d="M 18 700 L 18 764 L 46 792 L 110 792" fill="none" stroke="#6aa9d1" stroke-width="2.2" />
-    <path d="M 1330 792 L 1394 792 L 1422 764 L 1422 700" fill="none" stroke="#6aa9d1" stroke-width="2.2" />
-  </svg>
-
-  <!-- Minimal Top-Left WEATHER Widget -->
+  <!-- Borderless Top-Left Weather Telemetry -->
   <button type="button" class="standby-widget weather-widget" id="weatherWidget" title="Wetter aktualisieren" aria-label="Aktuelles Wetter">
-    <span class="widget-bracket" aria-hidden="true"></span>
-    <span class="widget-tag-bar" aria-hidden="true"><span class="widget-tag">WEATHER</span></span>
     <div class="weather-top">
       <svg class="weather-icon" id="weatherIcon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M22 42h24a10 10 0 0 0 2-19.8A13 13 0 0 0 23.2 18 9 9 0 0 0 22 42Z" />
@@ -953,17 +892,14 @@
         <div class="weather-cond" id="weatherCond">LÄDT...</div>
       </div>
     </div>
-    <div class="widget-divider"></div>
     <div class="weather-metrics">
       <span><strong id="weatherHum">--%</strong><span class="unit">HUM</span></span>
       <span><strong id="weatherWind">--</strong><span class="unit">km/h</span></span>
     </div>
   </button>
 
-  <!-- Minimal Top-Right TIME Widget -->
+  <!-- Borderless Top-Right Time Telemetry -->
   <div class="standby-widget time-widget" aria-label="Aktuelle Uhrzeit und Datum">
-    <span class="widget-bracket" aria-hidden="true"></span>
-    <span class="widget-tag-bar" aria-hidden="true"><span class="widget-tag">TIME</span></span>
     <div class="time-main"><span id="clockHM">--:--</span><span class="time-sec" id="clockSec">:--</span></div>
     <div class="time-meta">
       <span id="clockTz">UTC+1</span>
@@ -972,18 +908,67 @@
   </div>
 
   <!-- Central Voice-Reactive Neural Orb Canvas -->
-  <canvas id="orbCanvas" aria-label="J.A.R.V.I.S. Sprachkugel — antippen zum Sprechen"></canvas>
+  <canvas id="orbCanvas" aria-label="J.A.R.V.I.S. — tippen zum Anrufen"></canvas>
 
-  <!-- Transient Live Caption (only visible when listening/thinking/speaking/error) -->
+  <!-- Full-Screen Borderless Google Map Stage -->
+  <section class="map-stage" id="mapStage" aria-label="Interaktive Karte">
+    <div id="holoMap"></div>
+  </section>
+  <div class="map-overlay-bar" id="mapOverlayBar">
+    <button type="button" class="map-pill-btn" id="mapBackBtn">Zurück</button>
+    <form class="map-search-form" id="mapSearchForm">
+      <input type="text" class="map-search-input" id="mapSearchInput" placeholder="Stadt oder Ort suchen..." autocomplete="off" />
+      <button type="submit" class="map-pill-btn" style="min-height:34px;">OK</button>
+    </form>
+  </div>
+
+  <!-- Borderless Live Video / Screen Preview -->
+  <div class="vision-pip-wrap" id="visionPipWrap" aria-label="Live Kamera oder Bildschirm">
+    <video class="vision-video" id="visionVideo" autoplay muted playsinline></video>
+    <div class="vision-toolbar">
+      <button type="button" class="vision-mini-btn" id="visionFlipBtn" style="display:none;">Drehen</button>
+      <button type="button" class="vision-mini-btn" id="visionInspectBtn">Erkennen</button>
+      <button type="button" class="vision-mini-btn" id="visionAutoBtn">Auto: AUS</button>
+      <button type="button" class="vision-mini-btn" id="visionStopBtn">Aus</button>
+    </div>
+  </div>
+
+  <!-- Live Transcript / Status Caption -->
   <div class="live-caption" id="liveCaption" aria-live="polite"></div>
 
-  <!-- Whisper-subtle corner buttons (keeps Standby completely clean!) -->
+  <!-- Active Phone / Video / Screen Call HUD Bar -->
+  <div class="call-bar" id="callBar" aria-live="polite">
+    <span class="call-dot" id="callDot"></span>
+    <div class="call-info">
+      <span id="callTimer">00:00</span>
+      <span>·</span>
+      <span class="call-state-text" id="callStateText">Hört zu</span>
+    </div>
+    <button type="button" class="call-ctrl-btn" id="callCamBtn">Kamera</button>
+    <button type="button" class="call-ctrl-btn" id="callScreenBtn">Bildschirm</button>
+    <button type="button" class="call-ctrl-btn" id="callPipBtn" title="Schwebendes Fenster außerhalb der Website öffnen">Fenster</button>
+    <button type="button" class="call-ctrl-btn" id="callMuteBtn">Stumm</button>
+    <button type="button" class="call-ctrl-btn hangup" id="callHangupBtn">Auflegen</button>
+  </div>
+
+  <!-- Subtle Corner Controls (Voice Call, Video Call, Screen Call, Menu) -->
   <div class="standby-corner-actions">
-    <button type="button" class="corner-icon-btn" id="liveCallBtn" title="Live-Gespräch starten/beenden" aria-label="Live-Gespräch">
+    <button type="button" class="corner-icon-btn" id="liveCallBtn" title="Sprachanruf starten / auflegen" aria-label="Sprachanruf">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-        <line x1="12" y1="19" x2="12" y2="22" />
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+      </svg>
+    </button>
+    <button type="button" class="corner-icon-btn" id="videoCallBtn" title="Videoanruf (Kamera)" aria-label="Videoanruf">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polygon points="23 7 16 12 23 17 23 7" />
+        <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+      </svg>
+    </button>
+    <button type="button" class="corner-icon-btn" id="screenCallBtn" title="Bildschirm-Anruf teilen" aria-label="Bildschirm-Anruf">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+        <line x1="8" y1="21" x2="16" y2="21" />
+        <line x1="12" y1="17" x2="12" y2="21" />
       </svg>
     </button>
     <button type="button" class="corner-icon-btn" id="menuToggleBtn" title="Menü öffnen" aria-label="Menü">
@@ -995,7 +980,7 @@
     </button>
   </div>
 
-  <!-- Discreet Holographic Menu Sheet (hidden in standby) -->
+  <!-- Discreet Borderless Menu Sheet (No Map Button) -->
   <aside class="menu-sheet" id="menuSheet" aria-label="Jarvis Menü">
     <div class="menu-head">
       <span class="menu-brand">J.A.R.V.I.S.</span>
@@ -1005,10 +990,12 @@
       <button type="button" class="menu-btn" data-open="emails">E-Mails</button>
       <button type="button" class="menu-btn" data-open="calendar">Kalender</button>
       <button type="button" class="menu-btn" data-open="tasks">Aufgaben</button>
-      <button type="button" class="menu-btn" data-open="map">Karte</button>
       <button type="button" class="menu-btn" data-open="whatsapp">WhatsApp</button>
       <button type="button" class="menu-btn" data-open="photos">Fotos</button>
-      <button type="button" class="menu-btn" data-open="voice">Stimme</button>
+      <button type="button" class="menu-btn" data-open="voice">Stimme & KI</button>
+      <button type="button" class="menu-btn" id="menuVideoBtn">Videoanruf</button>
+      <button type="button" class="menu-btn" id="menuScreenBtn">Bildschirm</button>
+      <button type="button" class="menu-btn" id="menuPipBtn">Schwebefenster</button>
       <button type="button" class="menu-btn" data-open="log">Verlauf</button>
     </div>
     <div class="menu-grid">
@@ -1021,7 +1008,7 @@
     </form>
   </aside>
 
-  <!-- Voice-Triggered Blue Holographic Card -->
+  <!-- Full-Screen Borderless View (Emails / Calendar / Tasks / WhatsApp / Photos / Voice / Log) -->
   <section class="drawer" id="drawer" aria-live="polite">
     <div class="drawer-head">
       <div class="drawer-title-wrap">
@@ -1029,14 +1016,14 @@
         <h2 class="drawer-title" id="drawerTitle">Bereich</h2>
       </div>
       <div class="drawer-head-actions">
-        <button type="button" class="action-btn" id="drawerMicBtn" style="min-height:34px;padding:4px 10px;font-size:0.74rem;">Sprechen</button>
-        <button type="button" class="ghost-btn" id="drawerCloseBtn" style="min-height:34px;padding:4px 10px;font-size:0.74rem;">Standby</button>
+        <button type="button" class="action-btn" id="drawerMicBtn" style="min-height:34px;padding:4px 12px;font-size:0.74rem;">Anruf</button>
+        <button type="button" class="ghost-btn" id="drawerCloseBtn" style="min-height:34px;padding:4px 12px;font-size:0.74rem;">Standby</button>
       </div>
     </div>
     <div class="drawer-body" id="drawerBody"></div>
   </section>
 
-  <!-- Draft Tray (WhatsApp ready-to-open cards) -->
+  <!-- Draft Tray -->
   <div class="draft-tray" id="draftTray"></div>
 
   <!-- Confirmation Dialog for ALL Workspace Mutations -->
@@ -1053,7 +1040,7 @@
 
   <!-- Incoming Jarvis Call Overlay -->
   <div class="overlay" id="incomingCallOverlay" role="alertdialog" aria-modal="true" aria-labelledby="callTitle">
-    <div class="modal-card" style="border-color: var(--amber); text-align: center;">
+    <div class="modal-card" style="text-align: center;">
       <div class="card-meta" style="color: var(--amber); letter-spacing: 0.14em;">EINGEHENDER ANRUF</div>
       <h2 class="modal-title" id="callTitle">J.A.R.V.I.S. ruft dich an</h2>
       <p class="modal-copy" id="callReason"></p>

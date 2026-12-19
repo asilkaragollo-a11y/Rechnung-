@@ -2,7 +2,9 @@
   "name": "J.A.R.V.I.S. // CALL LINK",
   "description": "Voice-enabled J.A.R.V.I.S. call link HUD with 3D orbital particle sphere, live audio waveform, server-side Gemini voice & AI assistant, and Gmail, Google Calendar, and Google Tasks integration.",
   "requestFramePermissions": [
-    "microphone"
+    "microphone",
+    "camera",
+    "display-capture"
   ],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
